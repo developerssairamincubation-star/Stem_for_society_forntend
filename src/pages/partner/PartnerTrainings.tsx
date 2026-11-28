@@ -1,16 +1,31 @@
-import { Badge, Button, Input, Modal, Text } from "@mantine/core";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Badge,
+  BadgeProps,
+  Button,
+  Input,
+  Modal,
+  Text,
+  Tooltip,
+} from "@mantine/core";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { Edit2, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import ApprovalBadge from "../../components/ApprovalBadge";
 import Errorbox from "../../components/Errorbox";
 import Loading from "../../components/Loading";
 import Table from "../../components/Table";
 import { api } from "../../lib/api";
+import { ApprovalStatus, getApprovalStatus } from "../../lib/approvalStatus";
+import {
+  academySkillOf,
+  finishingSchoolLevelOf,
+} from "../../lib/courseCategories";
 import { GenericError, GenericResponse } from "../../lib/types";
 import { formatDate, mutationErrorHandler } from "../../lib/utils";
+import { usePartnerTrainings } from "../../lib/partnerTrainings";
 
 export type PartnerTraining = {
   id: string;
@@ -34,6 +49,15 @@ export type PartnerTraining = {
   }[];
   createdBy: string | null;
   approvedBy: string | null;
+  /** Sent by newer backends; read it through getApprovalStatus. */
+  approvalStatus?: ApprovalStatus | null;
+  /** Admin's note when approvalStatus is "rejected". */
+  rejectionReason?: string | null;
+  courseType?: string | null;
+  /** Sent by newer backends; read it through academySkillOf. */
+  academySkill?: string | null;
+  whoIsItFor?: string[] | string | null;
+  whatYouWillLearn?: string[] | string | null;
   createdAt: Date | null;
   updatedAt: Date | null;
   category: string | null;
@@ -61,17 +85,31 @@ export type PartnerTrainingResponse = PartnerTraining & {
   }[];
 };
 
-function usePartnerTrainings() {
-  return useQuery<
-    GenericResponse<PartnerTrainingResponse[]>,
-    AxiosError<GenericError>
-  >({
-    queryKey: ["partner", "trainings"],
-    queryFn: async () => {
-      return (await api("partnerAuth").get("/partner/trainings")).data;
-    },
-    staleTime: 1000 * 60 * 5,
-  });
+type ProgrammeBadgeProps = {
+  course: Pick<PartnerTraining, "academySkill" | "courseType" | "category">;
+} & Omit<BadgeProps, "color" | "children">;
+
+/**
+ * The course's Our Academy programme ("Finishing School · Undergraduate"), or
+ * an orange "Needs programme" for older courses saved without a valid one.
+ */
+export function ProgrammeBadge({ course, ...badgeProps }: ProgrammeBadgeProps) {
+  const skill = academySkillOf(course);
+  if (!skill) {
+    return (
+      <Tooltip label="Edit the course to choose its Our Academy programme" withArrow>
+        <Badge variant="light" size="sm" {...badgeProps} color="orange">
+          Needs programme
+        </Badge>
+      </Tooltip>
+    );
+  }
+  const level = finishingSchoolLevelOf(course);
+  return (
+    <Badge variant="light" size="sm" {...badgeProps} color="blue">
+      {level ? `${skill} · ${level}` : skill}
+    </Badge>
+  );
 }
 
 function useDeleteTraining() {
@@ -236,6 +274,20 @@ export default function PartnerTrainings() {
                             by {r.instructor.firstName}{" "}
                             {r.instructor.lastName || ""}
                           </div>
+                          <ProgrammeBadge
+                            course={r}
+                            radius="sm"
+                            mt={4}
+                          />
+                          {getApprovalStatus(r) === "rejected" &&
+                            r.rejectionReason && (
+                              <div
+                                className="text-xs text-red-600 mt-1 line-clamp-2"
+                                title={r.rejectionReason}
+                              >
+                                Rejected: {r.rejectionReason}
+                              </div>
+                            )}
                         </div>
                       ),
                       className: "text-left",
@@ -264,15 +316,12 @@ export default function PartnerTrainings() {
                     {
                       render: (
                         <div className="flex justify-center">
-                          <Badge
-                            color={r.approvedBy ? "green" : "yellow"}
-                            variant="light"
+                          <ApprovalBadge
+                            record={r}
                             size="md"
                             radius="sm"
                             classNames={{ label: "font-medium capitalize" }}
-                          >
-                            {r.approvedBy ? "Approved" : "Pending"}
-                          </Badge>
+                          />
                         </div>
                       ),
                       className: "text-center",
@@ -299,7 +348,9 @@ export default function PartnerTrainings() {
                               className="hover:bg-blue-50 transition-colors duration-200"
                               leftSection={<Edit2 size={14} />}
                             >
-                              Edit
+                              {getApprovalStatus(r) === "rejected"
+                                ? "Edit and resubmit"
+                                : "Edit"}
                             </Button>
                           </Link>
                           <Button

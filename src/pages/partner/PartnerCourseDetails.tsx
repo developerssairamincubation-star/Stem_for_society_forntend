@@ -16,12 +16,17 @@ import { useState } from "react";
 import { FaLocationDot } from "react-icons/fa6";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
+import ApprovalBadge from "../../components/ApprovalBadge";
 import Errorbox from "../../components/Errorbox";
 import Loading from "../../components/Loading";
 import PartnerErrorHandler from "../../components/PartnerErrorHandler";
 import PayoutStatusBanner from "../../components/PayoutStatusBanner";
 import Table from "../../components/Table";
 import { api } from "../../lib/api";
+import {
+  APPROVAL_STATUS_COLORS,
+  getApprovalStatus,
+} from "../../lib/approvalStatus";
 import { usePartnerHomeData } from "../../lib/hooks";
 import { GenericError, GenericResponse } from "../../lib/types";
 import {
@@ -29,7 +34,7 @@ import {
   formatDate,
   mutationErrorHandler,
 } from "../../lib/utils";
-import { PartnerTraining } from "./PartnerTrainings";
+import { PartnerTraining, ProgrammeBadge } from "./PartnerTrainings";
 import ReactPlayer from "react-player";
 import { formatCourseLocation, formatCourseSchedule } from "@/lib/course";
 
@@ -164,6 +169,7 @@ export default function PartnerCourseDetails() {
   if (error) return <PartnerErrorHandler error={error} />;
 
   const event = data?.data;
+  const approvalStatus = getApprovalStatus(event);
 
   return (
     <div className="w-full max-w-7xl mx-auto p-6 space-y-6 animate-in fade-in duration-500">
@@ -305,14 +311,11 @@ export default function PartnerCourseDetails() {
                     <h1 className="text-3xl font-semibold text-gray-900">
                       {event.title}
                     </h1>
-                    <Badge
-                      variant="light"
-                      color={!event.category ? "gray" : "blue"}
+                    <ProgrammeBadge
+                      course={event}
                       size="lg"
                       radius="sm"
-                    >
-                      {event.category || "Uncategorized"}
-                    </Badge>
+                    />
                   </div>
                 </div>
               </div>
@@ -330,24 +333,41 @@ export default function PartnerCourseDetails() {
             {/* Approval Status */}
             <div className="animate-in fade-in duration-500 delay-150">
               <Alert
-                color={event.approvedBy ? "green" : "yellow"}
+                color={APPROVAL_STATUS_COLORS[approvalStatus]}
                 variant="light"
                 className="rounded-lg"
               >
                 <div className="flex items-center gap-2">
-                  <Badge
-                    color={event.approvedBy ? "green" : "yellow"}
-                    variant="filled"
-                    size="md"
-                  >
-                    {event.approvedBy ? "Approved" : "Pending"}
-                  </Badge>
+                  <ApprovalBadge record={event} variant="filled" size="md" />
                   <span className="font-medium">
-                    {event.approvedBy
+                    {approvalStatus === "approved"
                       ? "Course has been approved and is live"
-                      : "Course is awaiting admin approval"}
+                      : approvalStatus === "rejected"
+                        ? "Course was not approved"
+                        : "Course is awaiting admin approval"}
                   </span>
                 </div>
+                {approvalStatus === "rejected" && (
+                  <div className="mt-3 space-y-3">
+                    {event.rejectionReason && (
+                      <Text size="sm" className="text-gray-700">
+                        <span className="font-medium">Reason: </span>
+                        {event.rejectionReason}
+                      </Text>
+                    )}
+                    <Link to={`/partner/trainings/${id}/edit`}>
+                      <Button
+                        size="xs"
+                        radius="md"
+                        color="red"
+                        variant="light"
+                        leftSection={<Edit2 size={14} />}
+                      >
+                        Edit and resubmit
+                      </Button>
+                    </Link>
+                  </div>
+                )}
               </Alert>
             </div>
 

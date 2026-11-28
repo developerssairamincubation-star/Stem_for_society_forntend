@@ -2,18 +2,12 @@ import RouteErrorBoundary from "../components/error/RouteErrorBoundary";
 import { Tabs } from "@mantine/core";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
-const tabs = [
-  { url: "/admin/applications", title: "Individual Applications" },
-  {
-    url: "/admin/applications/institutions",
-    title: "Institution Applications",
-  },
-  {
-    url: "/admin/applications/institution-plans",
-    title: "Institution Plans",
-  },
-  { url: "/admin/applications/ca-programs", title: "Campus Ambassador" },
-];
+/**
+ * The paid Individual service and the Basics/Premium institution plans are
+ * retired. Institution enquiries now live under Inquiries; Applications is
+ * Campus Ambassador only.
+ */
+const tabs = [{ url: "/admin/applications", title: "Campus Ambassador" }];
 
 export default function AdminApplicationsLayout() {
   const navigate = useNavigate();

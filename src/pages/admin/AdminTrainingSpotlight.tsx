@@ -1,19 +1,41 @@
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
-import { Badge, Button, NumberInput, Rating, Paper, Text } from "@mantine/core";
+import {
+  Alert,
+  Badge,
+  Button,
+  NumberInput,
+  Rating,
+  Paper,
+  Select,
+  Text,
+} from "@mantine/core";
 import { DateTimePicker } from "@mantine/dates";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
-import { Calendar, ChevronLeft, Link2 } from "lucide-react";
+import { Calendar, ChevronLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FaLocationDot } from "react-icons/fa6";
 import ReactPlayer from "react-player";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
+import ApprovalBadge from "../../components/ApprovalBadge";
+import RejectReasonModal from "../../components/admin/RejectReasonModal";
 import Errorbox from "../../components/Errorbox";
 import Loading from "../../components/Loading";
 import Table from "../../components/Table";
 import { api, queryClient } from "../../lib/api";
-import { CourseCategoriesType } from "../../lib/data";
+import { ApprovalStatus, getApprovalStatus } from "../../lib/approvalStatus";
+import {
+  ACADEMY_SKILL_OPTIONS,
+  AcademySkill,
+  CourseType,
+  FINISHING_SCHOOL_LEVEL_OPTIONS,
+  academySkillOf,
+  courseFieldsFor,
+  finishingSchoolLevelOf,
+  isAcademySkill,
+  isValidCategory,
+} from "../../lib/courseCategories";
 import { GenericError, GenericResponse } from "../../lib/types";
 import {
   currencyFormatter,
@@ -44,9 +66,17 @@ export type AdminTrainingDetails = {
   location: string | null;
   cost: string | null;
   cut: number | null;
-  category?: CourseCategoriesType;
+  /** Any string: older courses were saved with free-text categories. */
+  category?: string | null;
+  courseType?: string | null;
+  /** The Our Academy programme; absent on older backends, read it through academySkillOf. */
+  academySkill?: string | null;
   createdBy: string | null;
   approvedBy: string | null;
+  /** Absent on older backends; read it through getApprovalStatus. */
+  approvalStatus?: ApprovalStatus | null;
+  rejectedAt?: string | null;
+  rejectionReason?: string | null;
   createdAt: Date | null;
   updatedAt: Date | null;
   ratings?: {
@@ -98,6 +128,19 @@ type FormDataType = {
   cut: number;
 };
 
+type DenyDataType = { decision: "deny"; reason?: string };
+
+type CategoryDataType = { courseType: CourseType; category: string };
+
+/** The backend only accepts an instructor cut in this range. */
+const MIN_CUT = 10;
+const MAX_CUT = 90;
+const CUT_RANGE_MESSAGE = `Instructor profit cut must be between ${MIN_CUT}% and ${MAX_CUT}%.`;
+
+function isValidCut(cut: number | string): cut is number {
+  return typeof cut === "number" && cut >= MIN_CUT && cut <= MAX_CUT;
+}
+
 function useAdminTrainingDetails(id: string) {
   return useQuery<
     GenericResponse<AdminTrainingDetails>,
@@ -116,7 +159,7 @@ function useAdminTrainingsApproval(id?: string) {
   return useMutation<
     GenericResponse,
     AxiosError<GenericError>,
-    FormDataType | { decision: "deny" }
+    FormDataType | DenyDataType
   >({
     mutationFn: async (data) =>
       (await api("adminAuth").post(`/admin/trainings/${id}/decision`, data))
@@ -130,17 +173,139 @@ function useAdminTrainingsApproval(id?: string) {
   });
 }
 
+/** Sets a course's programme (stored as a course type and category pair). */
+function useAdminTrainingCategory(id?: string) {
+  const navigate = useNavigate();
+  return useMutation<
+    GenericResponse,
+    AxiosError<GenericError>,
+    CategoryDataType
+  >({
+    mutationFn: async (data) =>
+      (await api("adminAuth").post(`/admin/trainings/${id}/category`, data))
+        .data,
+    onSuccess: (data) => {
+      toast.success(data.message || "Programme updated");
+      queryClient.invalidateQueries({ queryKey: ["admin", "trainings", id] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "trainings"] });
+    },
+    onError: (err) => mutationErrorHandler(err, navigate, "/admin/signin"),
+  });
+}
+
+type ProgrammeSource = Pick<
+  AdminTrainingDetails,
+  "academySkill" | "courseType" | "category"
+>;
+
+/** "Industry Skills", "Finishing School · Class 8 - 10", or null for older courses. */
+function programmeLabel(course: ProgrammeSource): string | null {
+  const skill = academySkillOf(course);
+  if (!skill) return null;
+  const level = finishingSchoolLevelOf(course);
+  return level ? `${skill} · ${level}` : skill;
+}
+
+function SetProgrammePanel({
+  trainingId,
+  course,
+}: {
+  trainingId?: string;
+  course: ProgrammeSource;
+}) {
+  const [skill, setSkill] = useState<AcademySkill | null>(
+    academySkillOf(course),
+  );
+  const [level, setLevel] = useState<string | null>(
+    finishingSchoolLevelOf(course),
+  );
+  const { mutate, isPending } = useAdminTrainingCategory(trainingId);
+
+  const fields = skill ? courseFieldsFor(skill, level) : null;
+  const complete =
+    !!fields && isValidCategory(fields.courseType, fields.category);
+  const unchanged =
+    !!fields &&
+    fields.courseType === course.courseType &&
+    fields.category === course.category;
+  const canSave = complete && !unchanged;
+  const current = programmeLabel(course);
+
+  return (
+    <Paper p="md" withBorder className="rounded-lg mt-4">
+      <h3 className="font-semibold text-gray-900 mb-1">Set programme</h3>
+      <Text size="xs" c="dimmed" className="mb-4">
+        Current:{" "}
+        {current ??
+          `Needs programme (${course.courseType || "no course type"} / ${
+            course.category || "no category"
+          })`}
+      </Text>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!fields || !canSave) return;
+          mutate(fields);
+        }}
+      >
+        <Select
+          label="Our Academy programme"
+          placeholder="Select programme"
+          data={ACADEMY_SKILL_OPTIONS}
+          value={skill}
+          onChange={(value) => {
+            setSkill(isAcademySkill(value) ? value : null);
+            // Levels belong to Finishing School, so start again.
+            setLevel(null);
+          }}
+          radius="md"
+        />
+        {skill === "Finishing School" && (
+          <Select
+            label="Level"
+            placeholder="Select level"
+            data={FINISHING_SCHOOL_LEVEL_OPTIONS}
+            value={level}
+            onChange={setLevel}
+            radius="md"
+          />
+        )}
+        <Button
+          type="submit"
+          radius="md"
+          variant="light"
+          loading={isPending}
+          disabled={!canSave}
+          className="w-full"
+        >
+          Save Programme
+        </Button>
+      </form>
+    </Paper>
+  );
+}
+
 export default function AdminTrainingSpotlight() {
   const { id } = useParams();
   const navigate = useNavigate();
 
   const { data, isLoading, error } = useAdminTrainingDetails(id || "");
-  const { mutate, isPending } = useAdminTrainingsApproval(id);
-  const [formData, setFormData] = useState<Partial<FormDataType>>({
+  const {
+    mutate,
+    isPending,
+    variables: pendingDecision,
+  } = useAdminTrainingsApproval(id);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [formData, setFormData] = useState<
+    Partial<Omit<FormDataType, "cut">> & { cut: number | string }
+  >({
     startDate: undefined,
     endDate: undefined,
-    cut: 0,
+    // Empty until the admin picks one; 0 used to be sent and rejected.
+    cut: "",
   });
+  const [approveAttempted, setApproveAttempted] = useState(false);
 
   const handleDateChange = (
     name: "startDate" | "endDate",
@@ -166,6 +331,37 @@ export default function AdminTrainingSpotlight() {
   }
 
   const training = data?.data;
+  const status = getApprovalStatus(training);
+  const programme = training ? programmeLabel(training) : null;
+  const cutError =
+    formData.cut === ""
+      ? approveAttempted
+        ? CUT_RANGE_MESSAGE
+        : null
+      : !isValidCut(formData.cut)
+        ? CUT_RANGE_MESSAGE
+        : null;
+
+  const handleApprove = () => {
+    if (!training) return;
+    setApproveAttempted(true);
+    if (!isValidCut(formData.cut)) {
+      toast.error(CUT_RANGE_MESSAGE);
+      return;
+    }
+    mutate({
+      decision: "approve",
+      startDate: formData.startDate ?? training.startDate,
+      endDate: formData.endDate ?? training.endDate,
+      cut: formData.cut,
+    });
+  };
+
+  const handleReject = (reason?: string) => {
+    mutate(reason ? { decision: "deny", reason } : { decision: "deny" }, {
+      onSuccess: () => setRejectOpen(false),
+    });
+  };
 
   return (
     <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
@@ -189,20 +385,23 @@ export default function AdminTrainingSpotlight() {
               <h1 className="text-3xl font-bold text-gray-900">
                 {training.title}
               </h1>
-              <Badge
-                variant="light"
-                color={!training.category ? "gray" : "blue"}
-                size="lg"
-              >
-                {training.category || "Uncategorized"}
-              </Badge>
+              {programme ? (
+                <Badge variant="light" color="blue" size="lg">
+                  {programme}
+                </Badge>
+              ) : (
+                <Badge variant="light" color="orange" size="lg">
+                  Needs programme
+                </Badge>
+              )}
+              <ApprovalBadge record={training} size="lg" />
             </div>
-            {training.approvedBy && (
+            {status !== "rejected" && (
               <Button
                 radius="md"
                 variant="filled"
                 color="red"
-                onClick={() => mutate({ decision: "deny" })}
+                onClick={() => setRejectOpen(true)}
                 disabled={isPending || isLoading}
                 size="md"
               >
@@ -210,6 +409,41 @@ export default function AdminTrainingSpotlight() {
               </Button>
             )}
           </div>
+
+          <RejectReasonModal
+            opened={rejectOpen}
+            onClose={() => setRejectOpen(false)}
+            onConfirm={handleReject}
+            loading={isPending}
+            title="Reject training"
+            description={
+              status === "approved"
+                ? "This course is live. Rejecting it takes it off the platform."
+                : "The partner will see that this course was not approved."
+            }
+            confirmLabel="Reject Training"
+          />
+
+          {status === "rejected" && (
+            <Alert
+              color="red"
+              variant="light"
+              radius="md"
+              title="This training was rejected"
+              className="mb-6"
+            >
+              <Text size="sm">
+                {training.rejectionReason
+                  ? training.rejectionReason
+                  : "No reason was given."}
+              </Text>
+              {training.rejectedAt && (
+                <Text size="xs" c="dimmed" className="mt-1">
+                  Rejected on {formatDate(training.rejectedAt)}
+                </Text>
+              )}
+            </Alert>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
             <div className="lg:col-span-2 space-y-6">
@@ -311,6 +545,12 @@ export default function AdminTrainingSpotlight() {
                 </div>
               </Paper>
 
+              <SetProgrammePanel
+                key={`${training.courseType ?? ""}|${training.category ?? ""}`}
+                trainingId={id}
+                course={training}
+              />
+
               <Paper p="md" withBorder className="rounded-lg mt-4">
                 <h3 className="font-semibold text-gray-900 mb-4">
                   Instructor Information
@@ -370,7 +610,7 @@ export default function AdminTrainingSpotlight() {
               </Paper>
             </div>
           </div>
-          {!training.approvedBy && (
+          {status !== "approved" && (
             <Paper p="md" withBorder className="rounded-lg mb-8">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">
                 Approval Settings
@@ -401,15 +641,17 @@ export default function AdminTrainingSpotlight() {
                     description="Percentage of profit that will be provided to the instructor after this training ends (10-90%)"
                     step={1}
                     value={formData.cut}
-                    min={10}
-                    defaultValue={10}
-                    max={90}
+                    min={MIN_CUT}
+                    max={MAX_CUT}
+                    allowDecimal={false}
+                    placeholder="e.g. 70"
+                    error={cutError}
                     onChange={(num) =>
-                      setFormData((prev) => ({ ...prev, cut: Number(num) }))
+                      setFormData((prev) => ({ ...prev, cut: num }))
                     }
                     radius="md"
                   />
-                  {formData.cut !== 0 && (
+                  {isValidCut(formData.cut) && (
                     <div className="mt-4 p-4 bg-blue-50 rounded-lg">
                       <Text size="sm" fw={600} className="text-gray-900 mb-2">
                         Payout Calculation Example
@@ -451,24 +693,20 @@ export default function AdminTrainingSpotlight() {
                   variant="filled"
                   color="green"
                   size="md"
-                  onClick={() =>
-                    mutate({
-                      decision: "approve",
-                      startDate: formData.startDate ?? training.startDate,
-                      endDate: formData.endDate ?? training.endDate,
-                      cut: formData.cut!,
-                    })
-                  }
+                  onClick={handleApprove}
                   disabled={isPending || isLoading}
                   className="w-full sm:w-auto"
                 >
-                  {isPending ? "Approving..." : "Approve Training"}
+                  {isPending && pendingDecision?.decision === "approve"
+                    ? "Approving..."
+                    : "Approve Training"}
                 </Button>
               </div>
             </Paper>
           )}
 
-          {training.approvedBy && (
+          {(status === "approved" ||
+            (training.enrolments?.length ?? 0) > 0) && (
             <div className="mt-8">
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
                 Students Enrolled ({training.enrolments.length})

@@ -6,7 +6,7 @@ import {
   FileInput,
   Grid,
   Group,
-  MultiSelect,
+  Modal,
   NumberInput,
   Select,
   Stack,
@@ -32,53 +32,143 @@ import * as z from "zod";
 import Loading from "../../components/Loading";
 import PartnerErrorHandler from "../../components/PartnerErrorHandler";
 import { api } from "../../lib/api";
+import { getApprovalStatus } from "../../lib/approvalStatus";
+import {
+  ACADEMY_SKILL_OPTIONS,
+  academySkillOf,
+  courseFieldsFor,
+  FINISHING_SCHOOL_LEVEL_OPTIONS,
+  finishingSchoolLevelOf,
+  isAcademySkill,
+  isValidCategory,
+} from "../../lib/courseCategories";
 import { GenericError, GenericResponse } from "../../lib/types";
 import { mutationErrorHandler } from "../../lib/utils";
 import { PartnerTrainingResponse } from "./PartnerTrainings";
 
-const courseFormSchema = z.object({
-  title: z.string().min(3, "Title must be at least 3 characters"),
-  description: z.string().min(10, "Description must be at least 10 characters"),
-  category: z.string().min(1, "Please select a category"),
-  cost: z.number().min(0, "Cost cannot be negative"),
-  cut: z.number().min(0).max(100, "Payout must be between 0 and 100"),
-  type: z.enum(["ONLINE", "OFFLINE"]),
-  location: z.string().optional(),
-  link: z.string().url("Must be a valid URL").nullable().or(z.literal("")),
-  startDate: z.date({ required_error: "Start date is required" }),
-  endDate: z.date({ required_error: "End date is required" }),
-  startTime: z.string().min(1, "Start time is required"),
-  endTime: z.string().min(1, "End time is required"),
-  whoIsItFor: z.array(z.string()).min(1, "Add at least one entry"),
-  whatYouWillLearn: z.array(z.string()).min(1, "Add at least one entry"),
-  lessons: z
-    .array(
+const DELIVERY_TYPES = ["ONLINE", "OFFLINE", "HYBRID"] as const;
+type DeliveryType = (typeof DELIVERY_TYPES)[number];
+
+function isDeliveryType(value: unknown): value is DeliveryType {
+  return (
+    typeof value === "string" &&
+    (DELIVERY_TYPES as readonly string[]).includes(value)
+  );
+}
+
+/** Online and hybrid courses are joined through the meeting link. */
+function needsMeetingLink(type: DeliveryType) {
+  return type === "ONLINE" || type === "HYBRID";
+}
+
+const courseFormSchema = z
+  .object({
+    title: z.string().min(3, "Title must be at least 3 characters"),
+    description: z
+      .string()
+      .min(10, "Description must be at least 10 characters"),
+    // The Our Academy programme; sent to the API as course_type + category.
+    academySkill: z
+      .string()
+      // Typed as boolean: a type guard here would narrow the field and forbid
+      // the "" an older course starts with.
+      .refine(
+        (v): boolean => isAcademySkill(v),
+        "Choose an Our Academy programme",
+      ),
+    // Finishing School only: the level, sent as the category.
+    level: z.string(),
+    // Matches the API, which rejects a price below ₹10.
+    cost: z.number().min(10, "Cost must be at least ₹10"),
+    type: z.enum(DELIVERY_TYPES),
+    location: z.string().optional(),
+    // Sent to the API as `trainingLink`.
+    link: z.string().url("Must be a valid URL").nullable().or(z.literal("")),
+    startDate: z.date({ required_error: "Start date is required" }),
+    endDate: z.date({ required_error: "End date is required" }),
+    // Not saved on their own: merged into startDate / endDate before sending.
+    startTime: z.string().min(1, "Start time is required"),
+    endTime: z.string().min(1, "End time is required"),
+    whoIsItFor: z
+      .array(z.string())
+      .refine((items) => items.some((i) => i.trim()), "Add at least one entry"),
+    whatYouWillLearn: z
+      .array(z.string())
+      .refine((items) => items.some((i) => i.trim()), "Add at least one entry"),
+    // Not saved by the API (lessons are not part of the update contract).
+    lessons: z.array(
       z.object({
         title: z.string().min(3, "Lesson title is required"),
         content: z.string().min(10, "Lesson content is required"),
         type: z.enum(["ONLINE", "OFFLINE"]),
-        video: z.string().url("Valid URL required").nullable().or(z.literal("")),
+        video: z
+          .string()
+          .url("Valid URL required")
+          .nullable()
+          .or(z.literal("")),
         lastDate: z.date({ required_error: "Lesson date is required" }),
       }),
-    )
-    .optional(),
-})
+    ),
+  })
   /**
-   * An online course is unattendable without a joining link, so it must not
-   * be saved without one. Mirrors the same rule on the create form and API.
+   * An online or hybrid course is unattendable without a joining link, so it
+   * must not be saved without one. Mirrors the same rule on the create form
+   * and API.
    */
-  .refine((v) => v.type !== "ONLINE" || Boolean(v.link && v.link.trim()), {
+  .refine((v) => !needsMeetingLink(v.type) || Boolean(v.link && v.link.trim()), {
     path: ["link"],
-    message: "A meeting link is required for online courses",
-  });
+    message: "A meeting link is required for online and hybrid courses",
+  })
+  .refine(
+    (v) =>
+      v.academySkill !== "Finishing School" ||
+      isValidCategory("Finishing School", v.level),
+    { path: ["level"], message: "Choose a level" },
+  );
 
 type CourseFormValues = z.infer<typeof courseFormSchema>;
+
+type UpdateCourseResponse = GenericResponse & { requiresReapproval?: boolean };
+
+/** Bullet points may arrive as an array or as a JSON-encoded string. */
+function parseBulletPoints(val: unknown): string[] {
+  if (Array.isArray(val)) {
+    const items = val.filter((i): i is string => typeof i === "string");
+    return items.length ? items : [""];
+  }
+  if (typeof val === "string") {
+    try {
+      const parsed: unknown = JSON.parse(val);
+      if (Array.isArray(parsed)) return parseBulletPoints(parsed);
+      return [val];
+    } catch {
+      return [val];
+    }
+  }
+  return [""];
+}
+
+function toTimeString(date: Date | string | null) {
+  return date
+    ? new Date(date).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
+    : "";
+}
 
 export default function PartnerEditCourse() {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [coverImage, setCoverImage] = useState<File | null>(null);
+  const [confirmOpened, setConfirmOpened] = useState(false);
+  /**
+   * An older course whose saved pair maps to no programme: the partner must
+   * choose one. Holds its old category ("" when it had none).
+   */
+  const [staleCategory, setStaleCategory] = useState<string | null>(null);
 
   const { data: trainingData, isLoading, error } = useQuery<
     GenericResponse<PartnerTrainingResponse>,
@@ -93,9 +183,9 @@ export default function PartnerEditCourse() {
     initialValues: {
       title: "",
       description: "",
-      category: "",
+      academySkill: "",
+      level: "",
       cost: 0,
-      cut: 70,
       type: "ONLINE",
       location: "",
       link: "",
@@ -121,48 +211,25 @@ export default function PartnerEditCourse() {
   useEffect(() => {
     if (trainingData?.data) {
       const t = trainingData.data;
-
-      // Handle bullet points which might be JSON strings or arrays
-      const parseBulletPoints = (val: any) => {
-        if (Array.isArray(val)) return val;
-        if (typeof val === "string") {
-          try {
-            return JSON.parse(val);
-          } catch {
-            return [val];
-          }
-        }
-        return [""];
-      };
+      const academySkill = academySkillOf(t);
+      setStaleCategory(academySkill ? null : (t.category ?? ""));
 
       form.setValues({
         title: t.title || "",
         description: t.description || "",
-        category: t.category || "",
+        academySkill: academySkill ?? "",
+        level: finishingSchoolLevelOf(t) ?? "",
         cost: Number(t.cost) || 0,
-        cut: t.cut || 70,
-        type: t.type === "OFFLINE" ? "OFFLINE" : "ONLINE",
+        type: isDeliveryType(t.type) ? t.type : "ONLINE",
         location: t.location || "",
         link: t.link || "",
         startDate: t.startDate ? new Date(t.startDate) : new Date(),
         endDate: t.endDate ? new Date(t.endDate) : new Date(),
-        startTime: t.startDate
-          ? new Date(t.startDate).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: false,
-            })
-          : "",
-        endTime: t.endDate
-          ? new Date(t.endDate).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: false,
-            })
-          : "",
-        whoIsItFor: parseBulletPoints((t as any).whoIsItFor),
-        whatYouWillLearn: parseBulletPoints((t as any).whatYouWillLearn),
-        lessons: (t.lessons || []).map((l: any) => ({
+        startTime: toTimeString(t.startDate),
+        endTime: toTimeString(t.endDate),
+        whoIsItFor: parseBulletPoints(t.whoIsItFor),
+        whatYouWillLearn: parseBulletPoints(t.whatYouWillLearn),
+        lessons: (t.lessons || []).map((l) => ({
           title: l.title || "",
           content: l.content || "",
           type: l.type === "OFFLINE" ? "OFFLINE" : "ONLINE",
@@ -175,7 +242,7 @@ export default function PartnerEditCourse() {
   }, [trainingData]);
 
   const updateMutation = useMutation<
-    GenericResponse,
+    UpdateCourseResponse,
     AxiosError<GenericError>,
     FormData
   >({
@@ -188,26 +255,73 @@ export default function PartnerEditCourse() {
     },
     onSuccess: (res) => {
       toast.success(res.message || "Course updated successfully");
+      if (res.requiresReapproval) {
+        toast.info(
+          "Your changes sent this course back for admin approval. It will go live again once approved.",
+        );
+      }
       queryClient.invalidateQueries({ queryKey: ["partner", "trainings"] });
       navigate(`/partner/trainings/${id}`);
     },
     onError: (err) => mutationErrorHandler(err, navigate, "/partner/signin"),
   });
 
+  const isApproved = getApprovalStatus(trainingData?.data) === "approved";
+  // Read-only: the payout share is set by the admin, never by this form.
+  const payoutCut = trainingData?.data.cut ?? 70;
+
+  /** The form's date plus its "HH:mm" time, as one moment. */
+  const withTime = (date: Date, time: string) => {
+    const moment = new Date(date);
+    const [hours, minutes] = time.split(":").map(Number);
+    moment.setHours(hours, minutes, 0, 0);
+    return moment;
+  };
+
+  /**
+   * Whether this save changes what the backend re-reviews: price, dates, title
+   * or course type. Dates are compared to the minute, because the form keeps
+   * no seconds; price as a number, because the API stores "1500.00".
+   */
+  const changesNeedReapproval = (values: CourseFormValues) => {
+    const t = trainingData?.data;
+    if (!t) return false;
+    const courseType = isAcademySkill(values.academySkill)
+      ? courseFieldsFor(values.academySkill, values.level).courseType
+      : "";
+    const minute = (value: Date | string | null | undefined) =>
+      value ? Math.floor(new Date(value).getTime() / 60000) : null;
+    return (
+      values.title.trim() !== (t.title ?? "").trim() ||
+      Number(values.cost) !== Number(t.cost ?? 0) ||
+      courseType !== (t.courseType ?? "") ||
+      minute(withTime(values.startDate, values.startTime)) !== minute(t.startDate) ||
+      minute(withTime(values.endDate, values.endTime)) !== minute(t.endDate)
+    );
+  };
+
   const handleSubmit = (values: CourseFormValues) => {
+    // Already enforced by the schema; narrows the type.
+    if (!isAcademySkill(values.academySkill)) return;
+    const { courseType, category } = courseFieldsFor(
+      values.academySkill,
+      values.level,
+    );
     const formData = new FormData();
+    const start = withTime(values.startDate, values.startTime);
+    const end = withTime(values.endDate, values.endTime);
 
-    // Prepare dates with times
-    const start = new Date(values.startDate);
-    const [startH, startM] = values.startTime.split(":").map(Number);
-    start.setHours(startH, startM);
-
-    const end = new Date(values.endDate);
-    const [endH, endM] = values.endTime.split(":").map(Number);
-    end.setHours(endH, endM);
-
-    const payload = {
-      ...values,
+    // Listed field by field so nothing the API does not accept (cut, link,
+    // startTime, endTime) leaks into the request.
+    const payload: Record<string, string> = {
+      title: values.title,
+      description: values.description,
+      course_type: courseType,
+      category,
+      cost: String(values.cost),
+      type: values.type,
+      location: values.location ?? "",
+      trainingLink: needsMeetingLink(values.type) ? (values.link ?? "") : "",
       startDate: start.toISOString(),
       endDate: end.toISOString(),
       whoIsItFor: JSON.stringify(values.whoIsItFor.filter((i) => i.trim())),
@@ -223,7 +337,7 @@ export default function PartnerEditCourse() {
     };
 
     Object.entries(payload).forEach(([key, value]) => {
-      formData.append(key, value as string);
+      formData.append(key, value);
     });
 
     if (coverImage) {
@@ -233,11 +347,61 @@ export default function PartnerEditCourse() {
     updateMutation.mutate(formData);
   };
 
+  const handleSave = () => {
+    const validation = form.validate();
+    if (validation.hasErrors) {
+      toast.error("Please fix the errors in the form before saving.");
+      return;
+    }
+    if (isApproved && changesNeedReapproval(form.getValues())) {
+      setConfirmOpened(true);
+      return;
+    }
+    form.onSubmit(handleSubmit)();
+  };
+
   if (isLoading) return <Loading />;
   if (error) return <PartnerErrorHandler error={error} />;
 
   return (
     <Container size="xl" py="xl">
+      {/* Approved courses go back to review when key details change */}
+      <Modal
+        opened={confirmOpened}
+        onClose={() => setConfirmOpened(false)}
+        title="Save changes to an approved course?"
+        centered
+        radius="md"
+      >
+        <Stack gap="md">
+          <Text size="sm">
+            This course is approved and live. You have changed its price,
+            dates, title or programme, which sends it back for admin approval;
+            it will not be shown as live until it is approved again.
+          </Text>
+          <Group justify="flex-end" gap="sm" mt="md">
+            <Button
+              variant="subtle"
+              radius="md"
+              onClick={() => setConfirmOpened(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              radius="md"
+              loading={updateMutation.isPending}
+              onClick={() => {
+                setConfirmOpened(false);
+                form.onSubmit(handleSubmit)();
+              }}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              Save Changes
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
       <Stack gap="xl">
         <Group justify="space-between" align="center">
           <Group gap="sm">
@@ -258,15 +422,7 @@ export default function PartnerEditCourse() {
           <Button
             size="md"
             radius="md"
-            onClick={() => {
-              const validation = form.validate();
-              if (validation.hasErrors) {
-                console.error("Form validation failed:", validation.errors);
-                toast.error("Please fix the errors in the form before saving.");
-              } else {
-                form.onSubmit(handleSubmit)();
-              }
-            }}
+            onClick={handleSave}
             loading={updateMutation.isPending}
             className="bg-blue-600 hover:bg-blue-700"
           >
@@ -300,19 +456,52 @@ export default function PartnerEditCourse() {
                     <Grid>
                       <Grid.Col span={6}>
                         <Select
-                          label="Category"
-                          placeholder="Select category"
-                          data={["Technology", "Science", "Engineering", "Mathematics", "Business", "Arts"]}
+                          label="Our Academy programme"
+                          placeholder="Choose a programme"
+                          description={
+                            staleCategory !== null && !form.values.academySkill
+                              ? staleCategory
+                                ? `"${staleCategory}" is not one of the Our Academy programmes. Choose one.`
+                                : "This course has no Our Academy programme yet. Choose one."
+                              : undefined
+                          }
+                          data={ACADEMY_SKILL_OPTIONS}
                           required
-                          {...form.getInputProps("category")}
+                          allowDeselect={false}
+                          {...form.getInputProps("academySkill")}
+                          value={form.values.academySkill || null}
+                          onChange={(value) => {
+                            if (!isAcademySkill(value)) return;
+                            if (value !== form.values.academySkill) {
+                              form.setFieldValue("level", "");
+                            }
+                            form.setFieldValue("academySkill", value);
+                          }}
                           radius="md"
                         />
                       </Grid.Col>
+                      {form.values.academySkill === "Finishing School" && (
+                        <Grid.Col span={6}>
+                          <Select
+                            label="Level"
+                            placeholder="Choose a level"
+                            data={FINISHING_SCHOOL_LEVEL_OPTIONS}
+                            required
+                            allowDeselect={false}
+                            {...form.getInputProps("level")}
+                            value={form.values.level || null}
+                            onChange={(value) =>
+                              form.setFieldValue("level", value ?? "")
+                            }
+                            radius="md"
+                          />
+                        </Grid.Col>
+                      )}
                       <Grid.Col span={6}>
                         <NumberInput
                           label="Course Cost (₹)"
-                          placeholder="0 for free"
-                          min={0}
+                          placeholder="Minimum ₹10"
+                          min={10}
                           required
                           {...form.getInputProps("cost")}
                           radius="md"
@@ -333,30 +522,35 @@ export default function PartnerEditCourse() {
                           data={[
                             { label: "Online", value: "ONLINE" },
                             { label: "Offline", value: "OFFLINE" },
+                            { label: "Hybrid", value: "HYBRID" },
                           ]}
                           required
+                          allowDeselect={false}
                           {...form.getInputProps("type")}
                           radius="md"
                         />
                       </Grid.Col>
-                      <Grid.Col span={6}>
-                        {form.values.type === "ONLINE" ? (
+                      {needsMeetingLink(form.values.type) && (
+                        <Grid.Col span={6}>
                           <TextInput
                             label="Meeting Link"
-                            withAsterisk={form.values.type === "ONLINE"}
+                            withAsterisk
                             placeholder="Zoom/Meet URL"
                             {...form.getInputProps("link")}
                             radius="md"
                           />
-                        ) : (
+                        </Grid.Col>
+                      )}
+                      {form.values.type !== "ONLINE" && (
+                        <Grid.Col span={6}>
                           <TextInput
                             label="Physical Location"
                             placeholder="Venue address"
                             {...form.getInputProps("location")}
                             radius="md"
                           />
-                        )}
-                      </Grid.Col>
+                        </Grid.Col>
+                      )}
                     </Grid>
 
                     <Grid gutter="md">
@@ -574,8 +768,8 @@ export default function PartnerEditCourse() {
                 <Card withBorder radius="md" p="xl" className="bg-blue-50/50">
                   <Stack gap="xs">
                     <Text fw={600} size="sm">Partner Payout</Text>
-                    <Text size="xl" fw={700} c="blue">{form.values.cut}%</Text>
-                    <Text size="xs" c="dimmed">You will receive {form.values.cut}% of the enrollment fees. This is set globally for your institution.</Text>
+                    <Text size="xl" fw={700} c="blue">{payoutCut}%</Text>
+                    <Text size="xs" c="dimmed">You will receive {payoutCut}% of the enrollment fees. This is set globally for your institution.</Text>
                   </Stack>
                 </Card>
               </Stack>

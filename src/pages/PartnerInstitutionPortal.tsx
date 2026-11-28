@@ -1,12 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { AxiosError } from "axios";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { api } from "@/lib/api";
 import { usePartner } from "@/lib/hooks";
 import { GenericError, GenericResponse } from "../lib/types";
 import { mutationErrorHandler } from "../lib/utils";
+import { usePartnerSignupOtp } from "@/hooks/usePartnerSignupOtp";
 import { Input } from "@/components1/ui/input";
 import { PasswordInput } from "@/components1/ui/password-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components1/ui/select";
@@ -38,35 +39,13 @@ type PartnerInstitutionForm = {
   signUpAs: "institution";
   trainingTopics?: string[];
   domain?: string;
-  otp: string;
   topic: string;
   sector: string;
   logo?: File | null;
   digitalSign?: File | null;
 };
 
-// API Response Types
-type SendOTPResponse = {
-  message: string;
-  data: any;
-};
-
 // ===== HOOK FOR BACKEND CONNECTIVITY =====
-function useSendPartnerOTP() {
-  return useMutation<
-    SendOTPResponse,
-    AxiosError<GenericError>,
-    { email: string, institutionName: string, mobile: string },
-    unknown
-  >({
-    mutationFn: async (data) => {
-      const response = await api().post("/email/sendOTP", data);
-      return response.data;
-    },
-    onError: (err) => mutationErrorHandler(err),
-  });
-}
-
 function usePartnerInstitutionSignUp() {
   const navigate = useNavigate();
   return useMutation<
@@ -94,9 +73,6 @@ function usePartnerInstitutionSignUp() {
 const PartnerInstitutionPortal = () => {
   const { user } = usePartner();
   const [currentStep, setCurrentStep] = useState(1);
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpTimer, setOtpTimer] = useState(0);
-  const [canResendOtp, setCanResendOtp] = useState(true);
   const [formData, setFormData] = useState<PartnerInstitutionForm>({
     companyName: "",
     email: "",
@@ -115,7 +91,6 @@ const PartnerInstitutionPortal = () => {
     signUpAs: "institution",
     trainingTopics: [],
     domain: "",
-    otp: "",
     topic: "",
     sector: "",
     logo: null,
@@ -123,26 +98,17 @@ const PartnerInstitutionPortal = () => {
   });
 
   const registerMutation = usePartnerInstitutionSignUp();
-  const { mutateAsync: sendOTPMutation, isPending: isSendingOTP } = useSendPartnerOTP();
-
-  // OTP timer effect
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (otpTimer > 0) {
-      interval = setInterval(() => {
-        setOtpTimer((prev) => prev - 1);
-      }, 1000);
-    } else if (otpTimer === 0 && otpSent) {
-      setCanResendOtp(true);
-    }
-    return () => clearInterval(interval);
-  }, [otpTimer, otpSent]);
+  const signupOtp = usePartnerSignupOtp();
 
   // Redirect if user is already logged in
   if (user) return <Navigate to={"/partner"} />;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
+    // A code is only good for the address it was mailed to.
+    if (name === "email" && signupOtp.otpSent && value !== formData.email) {
+      signupOtp.resetOtp();
+    }
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -201,8 +167,11 @@ const PartnerInstitutionPortal = () => {
       return toast.error("Please upload digital signature");
     }
     
-    if (otpSent && !formData.otp) {
-      return toast.error("Please enter OTP");
+    if (!signupOtp.otpSent) {
+      return toast.error("Please verify your email: send an OTP first");
+    }
+    if (!signupOtp.isOtpValid) {
+      return toast.error("Please enter the 6-digit OTP sent to your email");
     }
     
     if (!formData.email || !formData.password || !formData.phone || !formData.topic || !formData.sector) {
@@ -248,7 +217,11 @@ const PartnerInstitutionPortal = () => {
       }
     });
     
-    registerMutation.mutate(submitData);
+    submitData.append("otp", signupOtp.otp);
+
+    registerMutation.mutate(submitData, {
+      onError: signupOtp.captureRegisterError,
+    });
   };
 
   // Update the form validation in handleNext function
@@ -304,22 +277,11 @@ const PartnerInstitutionPortal = () => {
       return toast.error("Please enter phone number first");
     }
 
-    try {
-      const response = await sendOTPMutation({
-        email: formData.email,
-        institutionName: formData.companyName,
-        mobile: formData.phone
-      });
-
-      if (response.message) {
-        setOtpSent(true);
-        setOtpTimer(60);
-        setCanResendOtp(false);
-        toast.success(`OTP sent successfully to ${formData.email}`);
-      }
-    } catch (error) {
-      console.error("Send OTP error:", error);
-    }
+    await signupOtp.sendOtp({
+      email: formData.email,
+      institutionName: formData.companyName,
+      mobile: formData.phone,
+    });
   };
 
   const StepIndicator = ({ currentStep, totalSteps }: { currentStep: number, totalSteps: number }) => (
@@ -606,28 +568,37 @@ const PartnerInstitutionPortal = () => {
                 type="button"
                 onClick={sendOTP}
                 className="btn btn-primary shrink-0"
-                disabled={!formData.email || isSendingOTP || (otpSent && !canResendOtp)}
+                disabled={!formData.email || signupOtp.isSending || (signupOtp.otpSent && !signupOtp.canResend)}
               >
-                {isSendingOTP ? "Sending..." : otpSent ? (canResendOtp ? "Resend OTP" : `Resend in ${otpTimer}s`) : "Send OTP"}
+                {signupOtp.isSending ? "Sending..." : signupOtp.otpSent ? (signupOtp.canResend ? "Resend OTP" : `Resend in ${signupOtp.secondsLeft}s`) : "Send OTP"}
               </button>
               
             </div>
-            {otpSent && (
+            {signupOtp.otpSent && (
               <div className="rounded-control bg-yellow-50 p-3 flex items-center justify-between">
                 <span className="text-sm">⚠️ OTP sent to {formData.email}</span>
               </div>
             )}
             
-            {otpSent && (
+            {signupOtp.otpSent && (
               <div>
                 <Input
                   placeholder="Enter 6-digit OTP"
                   name="otp"
-                  value={formData.otp}
-                  onChange={handleChange}
+                  value={signupOtp.otp}
+                  onChange={(e) => signupOtp.setOtp(e.target.value)}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
                   maxLength={6}
+                  aria-invalid={signupOtp.otpError ? true : undefined}
+                  aria-describedby={signupOtp.otpError ? "otp-error" : undefined}
                   required
                 />
+                {signupOtp.otpError && (
+                  <p id="otp-error" role="alert" className="mt-1 text-sm text-red-600">
+                    {signupOtp.otpError}
+                  </p>
+                )}
               </div>
             )}
 
@@ -805,7 +776,7 @@ const PartnerInstitutionPortal = () => {
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={!formData.acceptTerms || registerMutation.isPending || (otpSent && !formData.otp)}
+              disabled={!formData.acceptTerms || registerMutation.isPending || !signupOtp.isOtpReady}
             >
               {registerMutation.isPending ? "SIGNING UP..." : "SIGN UP"}
             </button>

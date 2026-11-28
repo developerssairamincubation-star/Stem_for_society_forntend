@@ -27,8 +27,6 @@ export const links = {
 
 export const newsletterEndpoint = pick(env.VITE_NEWSLETTER_ENDPOINT, '')
 
-/** Institution enquiry forms POST here when set; otherwise they open a pre-filled email. */
-export const enquiryEndpoint = pick(env.VITE_ENQUIRY_ENDPOINT, '')
 
 export const social = {
   linkedin: pick(env.VITE_SOCIAL_LINKEDIN, '#'),

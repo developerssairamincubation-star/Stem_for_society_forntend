@@ -1,6 +1,7 @@
 import { BookOpen, CalendarCheck, GraduationCap, Handshake, MapPin, type Icon } from '@phosphor-icons/react'
 import { links } from '../config'
-import { CAMPUS_AMBASSADOR_PATH, COMMUNITY_PATH, SKILL_DEVELOPMENT_PATH } from '../lib/route'
+import { CAMPUS_AMBASSADOR_PATH, COMMUNITY_PATH } from '../lib/route'
+import { programmePath } from '@/lib/courseCategories'
 
 export const navLeft = [
   { label: 'Our Academy', href: '#academy', id: 'academy' },
@@ -16,9 +17,9 @@ export const navRight = [
 
 /** Items of the Our Academy dropdown. All of them open the platform's existing Skill Development page, with their topic chosen in its category filter. */
 export const academyLinks = [
-  { label: 'Industry Skills', href: `${SKILL_DEVELOPMENT_PATH}?category=${encodeURIComponent('Industry Skills')}` },
-  { label: 'Professional Skills', href: `${SKILL_DEVELOPMENT_PATH}?category=${encodeURIComponent('Professional Skills')}` },
-  { label: 'Finishing School', href: `${SKILL_DEVELOPMENT_PATH}?category=${encodeURIComponent('Finishing School')}` },
+  { label: 'Industry Skills', href: programmePath('Industry Skills') },
+  { label: 'Professional Skills', href: programmePath('Professional Skills') },
+  { label: 'Finishing School', href: programmePath('Finishing School') },
 ] as const
 
 /** Items of the Resources dropdown in the header. */
@@ -43,7 +44,7 @@ export interface Program {
 export const programs: readonly Program[] = [
   {
     id: 'industry-skills',
-    href: '/skill-development',
+    href: programmePath('Industry Skills'),
     number: '01',
     title: 'Industry Skills',
     summary: 'Build with the tools and workflows industry teams use every day.',
@@ -59,7 +60,7 @@ export const programs: readonly Program[] = [
   },
   {
     id: 'professional-skills',
-    href: '/skill-development',
+    href: programmePath('Professional Skills'),
     number: '02',
     title: 'Professional Skills',
     summary: 'The human skills that turn technical talent into effective teammates.',
@@ -74,7 +75,7 @@ export const programs: readonly Program[] = [
   },
   {
     id: 'finishing-school',
-    href: '/finishing-school',
+    href: programmePath('Finishing School'),
     number: '03',
     title: 'Finishing School',
     summary: 'A focused runway from graduation to a confident first role.',

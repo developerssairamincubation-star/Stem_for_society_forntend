@@ -4,6 +4,7 @@ import { community, links, newsletterEndpoint, social } from '../config'
 import { contact, navLeft, navRight } from '../data/content'
 import { CAMPUS_AMBASSADOR_PATH, COMMUNITY_PATH, isHomePath, sectionHref } from '../lib/route'
 import { SmartLink } from './ui/SmartLink'
+import { programmePath } from '@/lib/courseCategories'
 
 const YEAR = new Date().getFullYear()
 
@@ -21,8 +22,7 @@ const explore = [
   { id: 'community', label: 'Join Our Community', href: COMMUNITY_PATH },
   { id: 'campus-ambassador', label: 'Campus Ambassador', href: CAMPUS_AMBASSADOR_PATH },
   // Existing platform pages that are no longer in the header, kept reachable from here.
-  { id: 'skill-development', label: 'Skill Development', href: '/skill-development' },
-  { id: 'finishing-school', label: 'Finishing School', href: '/finishing-school' },
+  { id: 'upcoming-training', label: 'Upcoming Training & Events', href: programmePath() },
   { id: 'courses', label: 'Courses', href: '/courses' },
 ]
 

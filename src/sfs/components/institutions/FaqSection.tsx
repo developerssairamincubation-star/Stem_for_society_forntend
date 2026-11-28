@@ -6,7 +6,11 @@ import { Button } from '../ui/Button'
 import { Reveal } from '../ui/Reveal'
 import { SectionHeading } from '../ui/SectionHeading'
 
-export function FaqSection() {
+/**
+ * "Contact Support" opens the Discuss Custom Needs form when the page provides it, so the question is recorded as an
+ * institution inquiry the admin team can track. Without it, it falls back to email.
+ */
+export function FaqSection({ onContact }: { onContact?: () => void } = {}) {
   const [open, setOpen] = useState<number | null>(null)
   const base = useId()
 
@@ -16,9 +20,15 @@ export function FaqSection() {
         <div>
           <SectionHeading id="faq-title" title={faqIntro.title} />
           <Reveal delay={0.1} className="mt-8">
-            <Button href={`mailto:${contact.email}?subject=${encodeURIComponent('Institution enquiry')}`} variant="secondary">
-              Contact Support
-            </Button>
+            {onContact ? (
+              <Button onClick={onContact} variant="secondary">
+                Contact Support
+              </Button>
+            ) : (
+              <Button href={`mailto:${contact.email}?subject=${encodeURIComponent('Institution enquiry')}`} variant="secondary">
+                Contact Support
+              </Button>
+            )}
           </Reveal>
           <Reveal delay={0.15} className="mt-10 hidden lg:block">
             <img src="/illustrations/faq.svg" alt="A person presenting a large question mark" loading="lazy" width={640} height={533} className="h-auto w-full max-w-sm" />

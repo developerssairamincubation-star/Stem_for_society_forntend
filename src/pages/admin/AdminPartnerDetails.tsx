@@ -1,19 +1,26 @@
-import { Badge, Button, Paper, Text } from "@mantine/core";
+import { Alert, Badge, Button, Paper, Text } from "@mantine/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import ApprovalBadge from "../../components/ApprovalBadge";
+import RejectReasonModal from "../../components/admin/RejectReasonModal";
 import Errorbox from "../../components/Errorbox";
 import Loading from "../../components/Loading";
 import { api, queryClient } from "../../lib/api";
+import { ApprovalStatus, getApprovalStatus } from "../../lib/approvalStatus";
+import {
+  academySkillOf,
+  finishingSchoolLevelOf,
+} from "../../lib/courseCategories";
 import {
   GenericError,
   GenericResponse,
   PartnerPayoutEligibilityStatus,
 } from "../../lib/types";
 import { formatDate, mutationErrorHandler } from "../../lib/utils";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ExternalLink } from "lucide-react";
 import { PartnerTraining } from "../partner/PartnerTrainings";
 import { AddressType } from "./AdminTrainingSpotlight";
 import { toast } from "react-toastify";
@@ -30,8 +37,17 @@ export type AdminPartnersDetailsType = {
   institutionName: string | null;
   addressId?: number;
   approvedBy: string | null;
+  /** Absent on older backends; read it through getApprovalStatus. */
+  approvalStatus?: ApprovalStatus | null;
+  rejectedAt?: string | null;
+  rejectionReason?: string | null;
+  /** The Partner With Us inquiry this partner came from, if any. */
+  inquiryId?: string | null;
   createdAt: string;
   trainings: (PartnerTraining & {
+    approvalStatus?: ApprovalStatus | null;
+    /** The Our Academy programme; absent on older backends. */
+    academySkill?: string | null;
     enrolments?: { id: string; paidOn?: string; createdAt: string }[];
   })[];
   address: AddressType;
@@ -71,26 +87,25 @@ function useAdminPartnersDetailsType(id: string) {
   });
 }
 
+type PartnerDecision =
+  | { decision: "approve" }
+  | { decision: "deny"; reason?: string };
+
 function useAdminPartnerApproval(id?: string) {
   const navigate = useNavigate();
-  return useMutation<
-    GenericResponse,
-    AxiosError<GenericError>,
-    "approve" | "deny"
-  >({
-    mutationFn: async (data) =>
-      (
-        await api("adminAuth").post(`/admin/partners/${id}/decision`, {
-          decision: data,
-        })
-      ).data,
-    onSuccess: (data) => {
-      toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: ["admin", "partners", id] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "partners"] });
+  return useMutation<GenericResponse, AxiosError<GenericError>, PartnerDecision>(
+    {
+      mutationFn: async (data) =>
+        (await api("adminAuth").post(`/admin/partners/${id}/decision`, data))
+          .data,
+      onSuccess: (data) => {
+        toast.success(data.message);
+        queryClient.invalidateQueries({ queryKey: ["admin", "partners", id] });
+        queryClient.invalidateQueries({ queryKey: ["admin", "partners"] });
+      },
+      onError: (err) => mutationErrorHandler(err, navigate, "/admin/signin"),
     },
-    onError: (err) => mutationErrorHandler(err, navigate, "/admin/signin"),
-  });
+  );
 }
 
 function AdminPartnerDetails() {
@@ -99,6 +114,7 @@ function AdminPartnerDetails() {
 
   const { data, isLoading, error } = useAdminPartnersDetailsType(id || "");
   const { mutate, isPending } = useAdminPartnerApproval(id);
+  const [rejectOpen, setRejectOpen] = useState(false);
 
   useEffect(() => {
     if (error) mutationErrorHandler(error, navigate, "/admin/signin");
@@ -115,6 +131,13 @@ function AdminPartnerDetails() {
 
   const partner = data?.data;
   const address = partner?.address ?? null;
+  const status = getApprovalStatus(partner);
+
+  const handleReject = (reason?: string) => {
+    mutate(reason ? { decision: "deny", reason } : { decision: "deny" }, {
+      onSuccess: () => setRejectOpen(false),
+    });
+  };
 
   return (
     <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
@@ -131,25 +154,43 @@ function AdminPartnerDetails() {
 
       <div className="bg-white rounded-xl shadow-sm p-6 md:p-8">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">Partner Details</h1>
-          <div className="mt-4 sm:mt-0">
-            {!partner?.approvedBy ? (
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-bold text-gray-900">
+              Partner Details
+            </h1>
+            {partner && <ApprovalBadge record={partner} size="lg" />}
+          </div>
+          <div className="mt-4 sm:mt-0 flex flex-wrap gap-2">
+            {partner?.inquiryId && (
+              <Link to={`/admin/inquiries/${partner.inquiryId}`}>
+                <Button
+                  radius="md"
+                  variant="light"
+                  size="md"
+                  rightSection={<ExternalLink size={16} />}
+                >
+                  From inquiry
+                </Button>
+              </Link>
+            )}
+            {status !== "approved" && (
               <Button
                 radius="md"
                 variant="filled"
                 color="green"
-                onClick={() => mutate("approve")}
+                onClick={() => mutate({ decision: "approve" })}
                 disabled={isPending}
                 size="md"
               >
                 Approve Partner
               </Button>
-            ) : (
+            )}
+            {status !== "rejected" && (
               <Button
                 radius="md"
                 variant="filled"
                 color="red"
-                onClick={() => mutate("deny")}
+                onClick={() => setRejectOpen(true)}
                 disabled={isPending}
                 size="md"
               >
@@ -158,6 +199,41 @@ function AdminPartnerDetails() {
             )}
           </div>
         </div>
+
+        <RejectReasonModal
+          opened={rejectOpen}
+          onClose={() => setRejectOpen(false)}
+          onConfirm={handleReject}
+          loading={isPending}
+          title="Reject partner"
+          description={
+            status === "approved"
+              ? "This partner is currently approved. Rejecting them removes their approval."
+              : "This partner's application will be marked as rejected."
+          }
+          confirmLabel="Reject Partner"
+        />
+
+        {status === "rejected" && (
+          <Alert
+            color="red"
+            variant="light"
+            radius="md"
+            title="This partner was rejected"
+            className="mb-8"
+          >
+            <Text size="sm">
+              {partner?.rejectionReason
+                ? partner.rejectionReason
+                : "No reason was given."}
+            </Text>
+            {partner?.rejectedAt && (
+              <Text size="xs" c="dimmed" className="mt-1">
+                Rejected on {formatDate(partner.rejectedAt)}
+              </Text>
+            )}
+          </Alert>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           <Paper p="md" withBorder className="rounded-lg">
@@ -356,7 +432,22 @@ function AdminPartnerDetails() {
                   },
                   {
                     render: (
-                      <span className="font-medium text-gray-900">{r.title}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-gray-900">
+                          {r.title}
+                        </span>
+                        {academySkillOf(r) ? (
+                          <Badge variant="light" color="blue" size="xs">
+                            {[academySkillOf(r), finishingSchoolLevelOf(r)]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </Badge>
+                        ) : (
+                          <Badge variant="light" color="orange" size="xs">
+                            Needs programme
+                          </Badge>
+                        )}
+                      </div>
                     ),
                     className: "text-left",
                   },
@@ -377,15 +468,7 @@ function AdminPartnerDetails() {
                     className: "text-left",
                   },
                   {
-                    render: (
-                      <Badge
-                        color={r.approvedBy ? "green" : "yellow"}
-                        variant="light"
-                        size="sm"
-                      >
-                        {r.approvedBy ? "Approved" : "Pending"}
-                      </Badge>
-                    ),
+                    render: <ApprovalBadge record={r} />,
                     className: "text-center",
                   },
                   {

@@ -6,7 +6,7 @@
  * constant `false`, so the branch below and the sample data it imports are removed from the bundle: visitors never see them.
  * A real answer from the backend (including an empty list) is always used as it is. Only a failed request falls back.
  */
-export type PreviewKey = 'blogs' | 'blog' | 'courses' | 'trainings' | 'training'
+export type PreviewKey = 'blogs' | 'blog' | 'courses' | 'trainings' | 'training' | 'upcoming'
 
 export async function withDevPreview<T>(real: () => Promise<T>, key: PreviewKey, arg?: string): Promise<T> {
   try {

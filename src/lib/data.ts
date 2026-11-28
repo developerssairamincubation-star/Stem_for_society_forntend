@@ -1,9 +1,7 @@
-export const courseCategories = [
-  "Class 8 - 10",
-  "Class 11 - 12",
-  "Undergraduate",
-  "Postgraduate",
-];
+import { FINISHING_SCHOOL_CATEGORIES } from "./courseCategories";
+
+/** Finishing School levels. The source of truth is src/lib/courseCategories.ts. */
+export const courseCategories: readonly string[] = FINISHING_SCHOOL_CATEGORIES;
 
 export type CourseCategoriesType =
   | "Seminars/Webinar/Mentorship"

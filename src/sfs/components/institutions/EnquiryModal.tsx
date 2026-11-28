@@ -1,9 +1,10 @@
 import { Check, PaperPlaneTilt } from '@phosphor-icons/react'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { enquiryEndpoint } from '../../config'
 import { contact } from '../../data/content'
 import { meetingSlots } from '../../data/institutions'
 import { trainingPlans } from '../../data/trainingPlans'
+import { buildInstitutionInquiry, planIdFromArea, submitInstitutionInquiry } from '../../lib/inquiryPayload'
+import { Honeypot } from '../ui/Honeypot'
 import { ModalContent, ModalFrame, ModalPanel } from '../ui/Modal'
 
 export type EnquiryMode = 'partner' | 'custom'
@@ -28,7 +29,7 @@ const COPY: Record<EnquiryMode, { title: string; blurb: string }> = {
 
 const inputCls = 'field'
 
-function Field({ label, required, children, className = '' }: { label: string; required?: boolean; children: ReactNode; className?: string }) {
+function Field({ label, required, error, children, className = '' }: { label: string; required?: boolean; error?: string; children: ReactNode; className?: string }) {
   return (
     <label className={`t-label flex flex-col gap-1.5 ${className}`}>
       <span>
@@ -36,44 +37,47 @@ function Field({ label, required, children, className = '' }: { label: string; r
         {required && <span className="text-deep"> *</span>}
       </span>
       {children}
+      {error && (
+        <span role="alert" className="t-small font-medium text-[#b42318]">
+          {error}
+        </span>
+      )}
     </label>
   )
 }
 
+type Status = 'idle' | 'sending' | 'sent' | 'failed' | 'rateLimited'
+
 export function EnquiryModal({ request, onClose }: { request: EnquiryRequest; onClose: () => void }) {
   const { mode, area, layoutId } = request
-  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'mailed' | 'error'>('idle')
+  const [status, setStatus] = useState<Status>('idle')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [notice, setNotice] = useState('')
   const copy = { ...COPY[mode], title: area && mode === 'partner' ? `Enquire: ${area}` : COPY[mode].title }
+  const err = (field: string) => fieldErrors[field]
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (status === 'sending') return
     const entries = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
-    const institute = entries.institute?.trim() || 'Institution'
+    const body = buildInstitutionInquiry(entries, mode, window.location.pathname)
 
-    if (enquiryEndpoint) {
-      setStatus('sending')
-      try {
-        const res = await fetch(enquiryEndpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: mode, ...entries, page: window.location.href }),
-        })
-        if (!res.ok) throw new Error(String(res.status))
-        setStatus('sent')
-      } catch {
-        setStatus('error')
-      }
+    setStatus('sending')
+    setFieldErrors({})
+    setNotice('')
+    const outcome = await submitInstitutionInquiry(body)
+    if (outcome.kind === 'ok') {
+      setStatus('sent')
       return
     }
-
-    // No backend configured: hand the enquiry over as a pre-filled email to the published address.
-    const body = Object.entries(entries)
-      .filter(([, v]) => v.trim())
-      .map(([k, v]) => `${k}: ${v}`)
-      .join('\n')
-    const subject = `${copy.title} | ${institute}`
-    window.location.href = `mailto:${contact.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-    setStatus('mailed')
+    if (outcome.kind === 'validation') {
+      setFieldErrors(outcome.fieldErrors)
+      setNotice('Please check the highlighted fields.')
+      setStatus('idle')
+      return
+    }
+    setNotice(outcome.message)
+    setStatus(outcome.kind)
   }
 
   return (
@@ -85,79 +89,75 @@ export function EnquiryModal({ request, onClose }: { request: EnquiryRequest; on
         </p>
         <p className="t-body mt-2 text-ink/70">{copy.blurb}</p>
 
-        {status === 'sent' || status === 'mailed' ? (
+        {status === 'sent' ? (
           <div role="status" className="mt-8 rounded-card bg-surface p-6">
             <p className="t-label flex items-center gap-2">
               <Check size={18} aria-hidden="true" /> Thank you. We have your details.
             </p>
-            <p className="t-body mt-2 text-ink/70">
-              {status === 'mailed'
-                ? `Your email app should now open with your enquiry filled in. If it didn't, write to us at ${contact.email}.`
-                : "We'll get back to you shortly."}
-            </p>
+            <p className="t-body mt-2 text-ink/70">Thank you for your interest in STEM for Society. Our team will get back to you shortly.</p>
             <button type="button" onClick={onClose} className="btn btn-primary mt-5">
               Close
             </button>
           </div>
         ) : (
           <form onSubmit={onSubmit} className="mt-7 grid gap-x-4 gap-y-4 sm:grid-cols-2">
-            <Field label="Name" required>
-              <input name="Name" required autoComplete="name" placeholder="John Doe" className={inputCls} />
+            <Field label="Name" required error={err('name')}>
+              <input name="name" maxLength={100} required autoComplete="name" placeholder="John Doe" className={inputCls} />
             </Field>
-            <Field label="Designation" required>
-              <input name="Designation" required placeholder="Principal" className={inputCls} />
+            <Field label="Designation" required error={err('designation')}>
+              <input name="designation" maxLength={100} required placeholder="Principal" className={inputCls} />
             </Field>
 
             {mode === 'partner' ? (
               <>
-                <Field label="Institute Name" required>
-                  <input name="institute" required autoComplete="organization" placeholder="Lincoln High School" className={inputCls} />
+                <Field label="Institute Name" required error={err('institute')}>
+                  <input name="institute" required maxLength={200} autoComplete="organization" placeholder="Lincoln High School" className={inputCls} />
                 </Field>
-                <Field label="Department">
-                  <input name="Department" placeholder="Administration" className={inputCls} />
+                <Field label="Department" error={err('department')}>
+                  <input name="department" maxLength={100} placeholder="Administration" className={inputCls} />
                 </Field>
               </>
             ) : null}
 
-            <Field label="Contact Number" required>
-              <input name="Contact Number" required type="tel" autoComplete="tel" inputMode="tel" placeholder="+91 9876543210" className={inputCls} />
+            <Field label="Contact Number" required error={err('phone')}>
+              <input name="phone" maxLength={20} required type="tel" autoComplete="tel" inputMode="tel" placeholder="+91 9876543210" className={inputCls} />
             </Field>
-            <Field label="Email" required>
-              <input name="Email" required type="email" autoComplete="email" placeholder="principal@school.edu" className={inputCls} />
+            <Field label="Email" required error={err('email')}>
+              <input name="email" maxLength={200} required type="email" autoComplete="email" placeholder="principal@school.edu" className={inputCls} />
             </Field>
 
             {mode === 'custom' ? (
-              <Field label="Institute Name" required className="sm:col-span-2">
-                <input name="institute" required autoComplete="organization" placeholder="Lincoln High School" className={inputCls} />
+              <Field label="Institute Name" required className="sm:col-span-2" error={err('institute')}>
+                <input name="institute" required maxLength={200} autoComplete="organization" placeholder="Lincoln High School" className={inputCls} />
               </Field>
             ) : (
               <>
-                <Field label="Address" className="sm:col-span-2">
-                  <input name="Address" autoComplete="street-address" placeholder="Street Address" className={inputCls} />
+                <Field label="Address" className="sm:col-span-2" error={err('address')}>
+                  <input name="address" maxLength={500} autoComplete="street-address" placeholder="Street Address" className={inputCls} />
                 </Field>
-                <Field label="State">
-                  <input name="State" autoComplete="address-level1" placeholder="Maharashtra" className={inputCls} />
+                <Field label="State" error={err('state')}>
+                  <input name="state" maxLength={100} autoComplete="address-level1" placeholder="Maharashtra" className={inputCls} />
                 </Field>
-                <Field label="City">
-                  <input name="City" autoComplete="address-level2" placeholder="Mumbai" className={inputCls} />
+                <Field label="City" error={err('city')}>
+                  <input name="city" maxLength={100} autoComplete="address-level2" placeholder="Mumbai" className={inputCls} />
                 </Field>
-                <Field label="Area of Interest" required className="sm:col-span-2">
-                  <select name="Area of Interest" required defaultValue={area ?? ''} className={inputCls}>
+                <Field label="Area of Interest" required className="sm:col-span-2" error={err('plan')}>
+                  <select name="plan" required defaultValue={planIdFromArea(area) ?? ''} className={inputCls}>
                     <option value="" disabled>
                       Select a training plan
                     </option>
                     {trainingPlans.map((p) => (
-                      <option key={p.id} value={p.title}>
+                      <option key={p.id} value={p.id}>
                         {p.category}: {p.title}
                       </option>
                     ))}
                   </select>
                 </Field>
-                <Field label="Date of Meeting">
-                  <input name="Date of Meeting" type="date" className={inputCls} />
+                <Field label="Date of Meeting" error={err('preferredDate')}>
+                  <input name="preferredDate" type="date" min={new Date().toISOString().slice(0, 10)} className={inputCls} />
                 </Field>
-                <Field label="Available Time">
-                  <select name="Available Time" defaultValue="" className={inputCls}>
+                <Field label="Available Time" error={err('preferredTime')}>
+                  <select name="preferredTime" defaultValue="" className={inputCls}>
                     <option value="">Select a time</option>
                     {meetingSlots.map((t) => (
                       <option key={t} value={t}>
@@ -169,23 +169,40 @@ export function EnquiryModal({ request, onClose }: { request: EnquiryRequest; on
               </>
             )}
 
-            <Field label="Requirements / Questions" className="sm:col-span-2">
+            <Field label="Requirements / Questions" className="sm:col-span-2" error={err('message')}>
               <textarea
-                name="Requirements / Questions"
+                name="message"
+                maxLength={2000}
                 rows={3}
                 placeholder="E.g., We are looking for a program for 200 11th-grade students..."
                 className={inputCls}
               />
             </Field>
 
-            {status === 'error' && (
+            <Honeypot />
+
+            {status === 'failed' && (
               <p role="alert" className="t-small font-medium text-deep sm:col-span-2">
-                Something went wrong sending your request. Please try again or email {contact.email}.
+                We could not send your request just now. Please try again in a moment, or write to us at{' '}
+                <a className="underline" href={`mailto:${contact.email}`}>
+                  {contact.email}
+                </a>
+                .
+              </p>
+            )}
+            {status === 'rateLimited' && (
+              <p role="alert" className="t-small font-medium text-deep sm:col-span-2">
+                {notice || 'Too many requests. Please wait a few minutes and try again.'}
+              </p>
+            )}
+            {status === 'idle' && notice && (
+              <p role="alert" className="t-small font-medium text-deep sm:col-span-2">
+                {notice}
               </p>
             )}
 
-            <button type="submit" disabled={status === 'sending'} className="btn btn-primary mt-2 sm:col-span-2">
-              Request Proposal
+            <button type="submit" disabled={status === 'sending'} aria-busy={status === 'sending'} className="btn btn-primary mt-2 sm:col-span-2">
+              {status === 'sending' ? 'Sending…' : 'Request Proposal'}
               <PaperPlaneTilt size={18} aria-hidden="true" />
             </button>
           </form>

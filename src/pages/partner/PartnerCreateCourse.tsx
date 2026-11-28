@@ -19,7 +19,13 @@ import { FaLocationArrow } from "react-icons/fa";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { api } from "../../lib/api";
-import { courseCategories, CourseCategoriesType } from "../../lib/data";
+import {
+  ACADEMY_SKILL_OPTIONS,
+  AcademySkill,
+  courseFieldsFor,
+  FINISHING_SCHOOL_LEVEL_OPTIONS,
+  isAcademySkill,
+} from "../../lib/courseCategories";
 import { GenericError, GenericResponse } from "../../lib/types";
 import { mutationErrorHandler } from "../../lib/utils";
 
@@ -27,13 +33,15 @@ type PartnerCreateCourseForm = {
   title: string;
   description: string;
   cover: File | null;
-  courseType: "Skill Development" | "Finishing School";
+  /** The Our Academy programme; sent to the API as course_type + category. */
+  academySkill: AcademySkill | null;
+  /** Finishing School only: the level, sent as the category. */
+  level: string | null;
   location: string;
   meetingLink: string;
   startDate: Date | null;
   endDate: Date | null;
   cost: number;
-  category: string | null;
   mode: "ONLINE" | "OFFLINE" | "HYBRID";
   whoIsItFor: string[];
   whatYouWillLearn: string[];
@@ -45,21 +53,25 @@ function useCreateCourse() {
   return useMutation<
     GenericResponse,
     AxiosError<GenericError>,
-    PartnerCreateCourseForm,
+    PartnerCreateCourseForm & { academySkill: AcademySkill },
     unknown
   >({
     mutationFn: async (data) => {
+      const { courseType, category } = courseFieldsFor(
+        data.academySkill,
+        data.level,
+      );
       const formData = new FormData();
       formData.append("title", data.title);
       formData.append("description", data.description);
       if (data.cover) {
         formData.append("cover", data.cover);
       }
-      formData.append("course_type", data.courseType);
+      formData.append("course_type", courseType);
       formData.append("location", data.location);
       formData.append("trainingLink", data.meetingLink);
       formData.append("type", data.mode);
-      formData.append("category", data.category);
+      formData.append("category", category);
       formData.append("startDate", data.startDate?.toISOString() || "");
       formData.append("endDate", data.endDate?.toISOString() || "");
       formData.append("cost", data.cost.toString());
@@ -95,18 +107,17 @@ export default function PartnerCreateCourse() {
     title: "",
     description: "",
     cover: null,
-    courseType: "Skill Development",
+    academySkill: null,
+    level: null,
     location: "",
     meetingLink: "",
     startDate: null,
     endDate: null,
     cost: "" as unknown as number,
-    category: null,
     mode: "ONLINE",
     whoIsItFor: [""],
     whatYouWillLearn: [""],
   });
-  console.log("🚀 ~ PartnerCreateCourse ~ r:", formData);
 
   const { mutate: submitCourseDetails, isPending } = useCreateCourse();
 
@@ -120,13 +131,22 @@ export default function PartnerCreateCourse() {
       toast.error("A meeting link is required for online and hybrid courses.");
       return;
     }
+    const { academySkill } = formData;
+    if (!academySkill) {
+      toast.error("Please choose the Our Academy programme for this course.");
+      return;
+    }
+    if (academySkill === "Finishing School" && !formData.level) {
+      toast.error("Please choose a level for this Finishing School course.");
+      return;
+    }
     if (!formData.cost || Number(formData.cost) < 10) {
       toast.error("Registration cost must be at least ₹10.");
       return;
     }
 
     try {
-      submitCourseDetails(formData);
+      submitCourseDetails({ ...formData, academySkill });
     } catch (error) {
       console.error(error);
     }
@@ -266,58 +286,49 @@ export default function PartnerCreateCourse() {
             />
           </div>
 
-          {/* Course Type & Category Section */}
+          {/* Our Academy Programme Section */}
           <div className="space-y-4 pt-4 border-t border-gray-200">
-            {/* <Text size="sm" c="dimmed" className="uppercase tracking-wide font-medium">
-              Course Type & Category
-            </Text> */}
+            <Text size="sm" c="dimmed" className="uppercase tracking-wide font-medium">
+              Our Academy Programme
+            </Text>
             <div className="space-y-3">
-              {/* <div className="flex flex-col gap-2">
-                <Text size="sm" fw={500}>Course Type</Text>
+              <div className="flex flex-col gap-2">
+                <Text size="sm" fw={500}>
+                  Our Academy programme <span className="text-red-500">*</span>
+                </Text>
                 <SegmentedControl
-                  data={["Skill Development", "Finishing School"]}
-                  value={formData.courseType}
-                  onChange={(val) =>
+                  data={ACADEMY_SKILL_OPTIONS}
+                  // "" selects nothing until the partner picks a programme.
+                  value={formData.academySkill ?? ""}
+                  onChange={(val) => {
+                    if (!isAcademySkill(val)) return;
                     setFormData((prev) => ({
                       ...prev,
-                      courseType: val as "Skill Development" | "Finishing School",
-                      category: null,
-                    }))
-                  }
+                      academySkill: val,
+                      level: val === prev.academySkill ? prev.level : null,
+                    }));
+                  }}
                   size="md"
                   fullWidth
                 />
-              </div> */}
-              
-              {formData.courseType === "Finishing School" ? (
+              </div>
+
+              {formData.academySkill === "Finishing School" && (
                 <Select
-                  data={courseCategories}
+                  data={FINISHING_SCHOOL_LEVEL_OPTIONS}
                   clearable={false}
+                  allowDeselect={false}
+                  required
                   onChange={(value) =>
                     setFormData((prev) => ({
                       ...prev,
-                      category: value,
+                      level: value,
                     }))
                   }
-                  label="Category"
+                  label="Level"
+                  placeholder="Choose a level"
                   size="md"
-                  value={formData.category}
-                  classNames={{
-                    input: "transition-all duration-200 focus:shadow-sm",
-                  }}
-                />
-              ) : (
-                <TextInput
-                  label="Category"
-                  placeholder="e.g., Web Development, Data Science, Digital Marketing"
-                  size="md"
-                  value={formData.category || ""}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      category: e.target.value,
-                    }))
-                  }
+                  value={formData.level}
                   classNames={{
                     input: "transition-all duration-200 focus:shadow-sm",
                   }}

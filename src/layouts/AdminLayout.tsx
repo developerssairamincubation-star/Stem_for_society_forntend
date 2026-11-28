@@ -2,6 +2,7 @@ import RouteErrorBoundary from "../components/error/RouteErrorBoundary";
 import { Avatar, Button, Menu, Text } from "@mantine/core";
 import {
   BookOpen,
+  Building2,
   CalendarClock,
   FileText,
   GraduationCap,
@@ -26,6 +27,11 @@ const AdminNavLinks = [
     label: "Dashboard",
     url: "/admin",
     icon: LayoutDashboard,
+  },
+  {
+    label: "Institutions",
+    url: "/admin/institutions",
+    icon: Building2,
   },
   {
     label: "Students",
@@ -73,6 +79,18 @@ export default function AdminLayout() {
       });
     }
   }, [user, isLoading, navigate, location.pathname]);
+
+  // An inquiry's detail page (/admin/inquiries/:id) belongs to the list it
+  // was opened from (Institutions, or Partners for a Partner With Us
+  // registration); with no such state it falls back to Institutions.
+  const navPath = (() => {
+    if (!location.pathname.startsWith("/admin/inquiries/"))
+      return location.pathname;
+    const from = (location.state as { from?: unknown } | null)?.from;
+    return typeof from === "string" && from.startsWith("/admin/")
+      ? from.split("?")[0]
+      : "/admin/institutions";
+  })();
 
   const handleLogout = () => {
     signOut();
@@ -151,9 +169,8 @@ export default function AdminLayout() {
             {AdminNavLinks.map((link) => {
               const Icon = link.icon;
               const isActive =
-                location.pathname === link.url ||
-                (link.url !== "/admin" &&
-                  location.pathname.startsWith(link.url));
+                navPath === link.url ||
+                (link.url !== "/admin" && navPath.startsWith(link.url));
 
               return (
                 <NavLink
@@ -217,9 +234,9 @@ export default function AdminLayout() {
               <Text size="lg" fw={600} className="text-gray-900 truncate">
                 {AdminNavLinks.find((link) => {
                   if (link.url === "/admin") {
-                    return location.pathname === "/admin";
+                    return navPath === "/admin";
                   }
-                  return location.pathname.startsWith(link.url);
+                  return navPath.startsWith(link.url);
                 })?.label || "Dashboard"}
               </Text>
             </div>

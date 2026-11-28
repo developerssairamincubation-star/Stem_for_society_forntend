@@ -4,99 +4,37 @@ import { useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import {
   BookOpen,
+  ClipboardCheck,
   FileText,
   GraduationCap,
-  TrendingUp,
+  Inbox,
   Users,
-  UserCheck,
 } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../lib/api";
+import {
+  countByApprovalStatus,
+  getApprovalStatus,
+} from "../../lib/approvalStatus";
+import { useInquirySummary } from "../../lib/inquiryApi";
 import { GenericError, GenericResponse } from "../../lib/types";
 import { AdminStudentsType } from "./AdminStudents";
 import { AdminPartnersType } from "./AdminParnters";
 import { AdminBlogType } from "./AdminBlogs";
 import { PartnerTrainingResponse } from "../partner/PartnerTrainings";
-
-// Type definitions for applications
-type AdminIndividualApplicationType = {
-  id: string;
-  name: string;
-  email: string;
-  mobile: string;
-  createdAt: Date | null;
-  updatedAt: Date | null;
-  selectedDate: string;
-  selectedTime: string;
-  designation: string;
-  organizationName: string;
-  requirements: string;
-  concerns: string;
-  serviceInterest: string;
-  transactionId: string;
-  transactions: {
-    id: string;
-    createdAt: Date | null;
-    updatedAt: Date | null;
-    transactionId: string;
-    transaction: {
-      id: string;
-      createdAt: Date | null;
-      updatedAt: Date | null;
-      txnNo: string | null;
-      paymentId: string | null;
-      orderId: string;
-      signature: string | null;
-      idempotencyId: string | null;
-      amount: string;
-      status: "pending" | "success" | "cancelled" | "failed" | null;
-    };
-  }[];
-};
-
-type AdminCAApplicationsType = {
-  id: string;
-  firstName: string;
-  lastName: string | null;
-  email: string;
-  mobile: string;
-  createdAt: Date | null;
-  updatedAt: Date | null;
-  linkedin: string | null;
-  eduType: "UG" | "PG" | "PhD";
-  department: string;
-  collegeName: string;
-  yearInCollege: number | null;
-  collegeCity: string;
-  dob: string | null;
-};
-
-type AdminInsitutionPlansType = {
-  id: string;
-  name: string;
-  email: string;
-  mobile: string;
-  type: string;
-  designation: string;
-  organizationName: string;
-  requirements: string;
-  concerns: string;
-  serviceInterest: string;
-  createdAt: Date | null;
-  updatedAt: Date | null;
-  selectedDate: string;
-  selectedTime: string;
-  transactions: {
-    id: string;
-    Id: string;
-    createdAt: Date | null;
-    updatedAt: Date | null;
-    plan: "Basics" | "Premium";
-    transactionId: string;
-    transaction: any;
-  }[];
-};
+import {
+  InstitutionInquiryMetrics,
+  PartnerRegistrationMetrics,
+} from "../../components/admin/dashboard/InquiryMetrics";
+import {
+  ApprovalMetricsCard,
+  ProgrammeMetricsCard,
+} from "../../components/admin/dashboard/CourseMetrics";
+import {
+  DASHBOARD_LINKS,
+  programmeMetrics,
+} from "../../components/admin/dashboard/metrics";
 
 // Hooks for fetching data
 function useAdminStudentsCount() {
@@ -133,103 +71,98 @@ function useAdminPartnersCount() {
 }
 
 function useAdminBlogsCount() {
-  return useQuery<
-    GenericResponse<AdminBlogType[]>,
-    AxiosError<GenericError>
-  >({
+  return useQuery<GenericResponse<AdminBlogType[]>, AxiosError<GenericError>>({
     queryKey: ["admin", "blogs"],
     queryFn: async () => (await api("adminAuth").get("/blogs")).data,
     staleTime: 1000 * 60 * 5,
   });
 }
 
-function useAdminIndividualApplications() {
-  return useQuery<
-    GenericResponse<AdminIndividualApplicationType[]>,
-    AxiosError<GenericError>
-  >({
-    queryKey: ["admin", "enquiry", "individual"],
-    queryFn: async () =>
-      (await api("adminAuth").get("/admin/applications/individual")).data,
-    staleTime: 1000 * 60 * 5,
-  });
-}
-
-function useAdminCAApplications() {
-  return useQuery<
-    GenericResponse<AdminCAApplicationsType[]>,
-    AxiosError<GenericError>
-  >({
-    queryKey: ["admin", "enquiry", "ca"],
-    queryFn: async () =>
-      (await api("adminAuth").get("/admin/applications/ca")).data,
-    staleTime: 1000 * 60 * 5,
-  });
-}
-
-function useAdminInstitutionApplications() {
-  return useQuery<
-    GenericResponse<AdminInsitutionPlansType[]>,
-    AxiosError<GenericError>
-  >({
-    queryKey: ["admin", "enquiry", "inst-plans"],
-    queryFn: async () =>
-      (await api("adminAuth").get("/admin/applications/institution-plans"))
-        .data,
-    staleTime: 1000 * 60 * 5,
-  });
-}
+type DashboardStat = {
+  label: string;
+  value: string;
+  icon: typeof BookOpen;
+  color: "blue" | "green" | "purple" | "orange" | "pink" | "teal";
+  /** "#" renders the card without a link (used when it carries its own links). */
+  link: string;
+  loading: boolean;
+  links?: { label: string; to: string }[];
+};
 
 export default function AdminHome() {
   const { data: studentsData, isLoading: studentsLoading } =
     useAdminStudentsCount();
-  const { data: trainingsData, isLoading: trainingsLoading } =
-    useAdminTrainingsCount();
-  const { data: partnersData, isLoading: partnersLoading } =
-    useAdminPartnersCount();
+  const {
+    data: trainingsData,
+    isLoading: trainingsLoading,
+    isError: trainingsError,
+    refetch: refetchTrainings,
+  } = useAdminTrainingsCount();
+  const {
+    data: partnersData,
+    isLoading: partnersLoading,
+    isError: partnersError,
+    refetch: refetchPartners,
+  } = useAdminPartnersCount();
   const { data: blogsData, isLoading: blogsLoading } = useAdminBlogsCount();
-  const { data: individualApps, isLoading: individualLoading } =
-    useAdminIndividualApplications();
-  const { data: caApps, isLoading: caLoading } = useAdminCAApplications();
-  const { data: institutionApps, isLoading: institutionLoading } =
-    useAdminInstitutionApplications();
+  const {
+    data: inquirySummary,
+    isLoading: inquiriesLoading,
+    isError: inquiriesError,
+    refetch: refetchInquiries,
+  } = useInquirySummary();
 
   // Calculate counts
   const studentsCount = studentsData?.data?.length || 0;
-  const activeTrainingsCount =
-    trainingsData?.data?.filter((t) => t.approvedBy)?.length || 0;
   const partnersCount = partnersData?.data?.length || 0;
   const blogsCount = blogsData?.data?.length || 0;
+  // The card links to the institution inquiries page, so it counts those when
+  // the API splits by kind; an older API only has the combined figure.
+  const newInquiriesCount =
+    inquirySummary?.byKindStatus?.institution?.new ??
+    inquirySummary?.byStatus?.new ??
+    0;
 
-  // Calculate pending applications (applications without approvedBy)
-  const pendingApplicationsCount = useMemo(() => {
-    let count = 0;
-    // Individual applications - these don't have approvedBy field, so count all
-    if (individualApps?.data) count += individualApps.data.length;
-    // CA applications - count all
-    if (caApps?.data) count += caApps.data.length;
-    // Institution applications - count all
-    if (institutionApps?.data) count += institutionApps.data.length;
-    return count;
-  }, [individualApps, caApps, institutionApps]);
+  // Approval state goes through getApprovalStatus so a rejected course is
+  // neither "active" nor "pending", and older backends without the field
+  // still count correctly.
+  const activeTrainingsCount = useMemo(
+    () =>
+      (trainingsData?.data ?? []).filter(
+        (t) => getApprovalStatus(t) === "approved",
+      ).length,
+    [trainingsData],
+  );
+  const pendingCoursesCount = useMemo(
+    () =>
+      (trainingsData?.data ?? []).filter(
+        (t) => getApprovalStatus(t) === "pending",
+      ).length,
+    [trainingsData],
+  );
+  const pendingPartnersCount = useMemo(
+    () =>
+      (partnersData?.data ?? []).filter(
+        (p) => getApprovalStatus(p) === "pending",
+      ).length,
+    [partnersData],
+  );
 
-  // Calculate growth rate (placeholder - can be enhanced with date comparison)
-  // const growthRate = useMemo(() => {
-  //   // Simple calculation: compare current month registrations
-  //   // For now, return a placeholder
-  //   return "+12%";
-  // }, []);
+  // Metrics area
+  const programmeSummary = useMemo(
+    () => programmeMetrics(trainingsData?.data, new Date()),
+    [trainingsData],
+  );
+  const partnerApprovals = useMemo(
+    () => countByApprovalStatus(partnersData?.data),
+    [partnersData],
+  );
+  const courseApprovals = useMemo(
+    () => countByApprovalStatus(trainingsData?.data),
+    [trainingsData],
+  );
 
-  const isLoading =
-    studentsLoading ||
-    trainingsLoading ||
-    partnersLoading ||
-    blogsLoading ||
-    individualLoading ||
-    caLoading ||
-    institutionLoading;
-
-  const stats = [
+  const stats: DashboardStat[] = [
     {
       label: "Total Students",
       value: studentsCount.toLocaleString(),
@@ -255,15 +188,30 @@ export default function AdminHome() {
       loading: partnersLoading,
     },
     {
-      label: "Pending Applications",
-      value: pendingApplicationsCount.toLocaleString(),
-      icon: UserCheck,
+      label: "New inquiries",
+      value: newInquiriesCount.toLocaleString(),
+      icon: Inbox,
       color: "orange",
-      link: "/admin/applications",
-      loading:
-        individualLoading ||
-        caLoading ||
-        institutionLoading,
+      link: DASHBOARD_LINKS.institutions,
+      loading: inquiriesLoading,
+    },
+    {
+      label: "Pending approvals",
+      value: (pendingPartnersCount + pendingCoursesCount).toLocaleString(),
+      icon: ClipboardCheck,
+      color: "teal",
+      link: "#",
+      loading: partnersLoading || trainingsLoading,
+      links: [
+        {
+          label: `${pendingPartnersCount.toLocaleString()} ${pendingPartnersCount === 1 ? "partner" : "partners"}`,
+          to: "/admin/partners?status=pending",
+        },
+        {
+          label: `${pendingCoursesCount.toLocaleString()} ${pendingCoursesCount === 1 ? "course" : "courses"}`,
+          to: "/admin/trainings?status=pending",
+        },
+      ],
     },
     {
       label: "Blog Posts",
@@ -273,7 +221,6 @@ export default function AdminHome() {
       link: "/admin/blogs",
       loading: blogsLoading,
     },
-    
   ];
 
   return (
@@ -310,7 +257,7 @@ export default function AdminHome() {
                 "rounded-xl transition-all duration-200",
                 stat.link !== "#"
                   ? "hover:shadow-lg cursor-pointer hover:scale-[1.02]"
-                  : "cursor-default"
+                  : "cursor-default",
               )}
             >
               <div className="flex items-center justify-between">
@@ -329,9 +276,22 @@ export default function AdminHome() {
                       {stat.value}
                     </Text>
                   )}
+                  {stat.links && !stat.loading && (
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
+                      {stat.links.map((l) => (
+                        <Link
+                          key={l.to}
+                          to={l.to}
+                          className="text-xs font-medium text-blue-600 hover:underline"
+                        >
+                          {l.label}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div
-                  className={`p-3 rounded-lg flex-shrink-0 ${colorClasses[stat.color as keyof typeof colorClasses]}`}
+                  className={`p-3 rounded-lg flex-shrink-0 ${colorClasses[stat.color]}`}
                 >
                   <Icon size={24} />
                 </div>
@@ -348,6 +308,52 @@ export default function AdminHome() {
           );
         })}
       </div>
+
+      {/* Metrics */}
+      <section className="space-y-4" aria-labelledby="admin-metrics-heading">
+        <Text
+          id="admin-metrics-heading"
+          size="lg"
+          fw={600}
+          className="text-gray-900"
+        >
+          Metrics
+        </Text>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <InstitutionInquiryMetrics
+            summary={inquirySummary}
+            loading={inquiriesLoading}
+            error={inquiriesError}
+            onRetry={() => void refetchInquiries()}
+          />
+          <PartnerRegistrationMetrics
+            summary={inquirySummary}
+            loading={inquiriesLoading}
+            error={inquiriesError}
+            onRetry={() => void refetchInquiries()}
+          />
+          <ProgrammeMetricsCard
+            summary={programmeSummary}
+            loading={trainingsLoading}
+            error={trainingsError && !trainingsData}
+            onRetry={() => void refetchTrainings()}
+          />
+          <ApprovalMetricsCard
+            partners={{
+              counts: partnerApprovals,
+              loading: partnersLoading,
+              error: partnersError && !partnersData,
+              onRetry: () => void refetchPartners(),
+            }}
+            courses={{
+              counts: courseApprovals,
+              loading: trainingsLoading,
+              error: trainingsError && !trainingsData,
+              onRetry: () => void refetchTrainings(),
+            }}
+          />
+        </div>
+      </section>
 
       {/* Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

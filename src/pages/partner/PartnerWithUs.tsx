@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { AuthShell } from "@/sfs/components/auth/AuthShell";
+import { usePartnerSignupOtp } from "@/hooks/usePartnerSignupOtp";
 import { api } from "../../lib/api";
 import { usePartner } from "../../lib/hooks";
 import { GenericError, GenericResponse } from "../../lib/types";
@@ -40,15 +41,18 @@ type PartnerSignUpForm = {
   trainingTopics?: string[];
 };
 
+/** What /partner/auth/register receives: the form plus the emailed code. */
+type PartnerSignUpPayload = PartnerSignUpForm & { otp: string };
+
 function usePartnerSignUp() {
   const navigate = useNavigate();
   return useMutation<
     GenericResponse,
     AxiosError<GenericError>,
-    PartnerSignUpForm,
+    PartnerSignUpPayload,
     unknown
   >({
-    mutationFn: async (data: PartnerSignUpForm) => {
+    mutationFn: async (data: PartnerSignUpPayload) => {
       const response = await api().post("/partner/auth/register", data);
       return response.data;
     },
@@ -80,6 +84,18 @@ function PartnerSignUp() {
   });
 
   const registerMutation = usePartnerSignUp();
+  const signupOtp = usePartnerSignupOtp();
+
+  const sendOtp = () => {
+    if (!formData.email || !isValidEmail(formData.email)) {
+      return toast.error("Please enter a valid email address first");
+    }
+    void signupOtp.sendOtp({
+      email: formData.email,
+      institutionName: formData.companyName || formData.instructorName,
+      mobile: formData.phone,
+    });
+  };
 
   const handleSubmit = () => {
     if (!formData.acceptTerms) {
@@ -113,11 +129,21 @@ function PartnerSignUp() {
     if (!formData.password) return toast.error("Password is required");
     if (formData.password.length < 6) return toast.error("Password must be at least 6 characters");
 
-    registerMutation.mutate(formData);
+    if (!signupOtp.otpSent) return toast.error("Please verify your email: send an OTP first");
+    if (!signupOtp.isOtpValid) return toast.error("Please enter the 6-digit OTP sent to your email");
+
+    registerMutation.mutate(
+      { ...formData, otp: signupOtp.otp },
+      { onError: signupOtp.captureRegisterError },
+    );
   };
 
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = event.target;
+    // A code is only good for the address it was mailed to.
+    if (name === "email" && signupOtp.otpSent && value !== formData.email) {
+      signupOtp.resetOtp();
+    }
     setFormData((prevData) => ({
       ...prevData,
       [name]: type === "checkbox" ? checked : value,
@@ -290,6 +316,48 @@ function PartnerSignUp() {
           value={formData.password}
           onChange={handleInputChange}
         />
+        <div className="grid gap-2 sm:col-span-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={sendOtp}
+              className="btn btn-secondary shrink-0"
+              disabled={
+                !formData.email ||
+                signupOtp.isSending ||
+                (signupOtp.otpSent && !signupOtp.canResend)
+              }
+            >
+              {signupOtp.isSending
+                ? "Sending..."
+                : signupOtp.otpSent
+                  ? signupOtp.canResend
+                    ? "Resend OTP"
+                    : `Resend in ${signupOtp.secondsLeft}s`
+                  : "Send OTP"}
+            </button>
+            <span className="text-sm text-ink/70">
+              {signupOtp.otpSent
+                ? `OTP sent to ${formData.email}`
+                : "We'll email you a code to verify your address."}
+            </span>
+          </div>
+          {signupOtp.otpSent && (
+            <TextInput
+              label="Email OTP"
+              placeholder="Enter 6-digit OTP"
+              size="md"
+              required
+              name="otp"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={signupOtp.otp}
+              onChange={(e) => signupOtp.setOtp(e.currentTarget.value)}
+              error={signupOtp.otpError}
+            />
+          )}
+        </div>
         <div className="sm:col-span-2">
           <Checkbox
             label={
@@ -308,7 +376,7 @@ function PartnerSignUp() {
         </div>
         <button
           type="submit"
-          disabled={registerMutation.isPending}
+          disabled={registerMutation.isPending || !signupOtp.isOtpReady}
           onClick={handleSubmit}
           className="btn btn-primary w-full sm:col-span-2"
         >

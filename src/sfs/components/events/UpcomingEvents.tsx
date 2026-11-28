@@ -1,25 +1,27 @@
-import { ArrowDownLeft, ArrowRight, CalendarBlank, CaretDown, MapPin, UserCircle } from '@phosphor-icons/react'
+import { ArrowDownLeft, ArrowRight, CalendarBlank, MapPin, UserCircle } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import dayjs from 'dayjs'
-import { useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '@/lib/api'
 import { timeRange } from '@/lib/sessionTime'
 import { withDevPreview } from '@/preview/devPreview'
 import type { StudentTraining } from '@/pages/Training'
-import { eventKind } from '../../lib/eventKind'
+import { ACADEMY_SKILLS, finishingSchoolLevelOf, programmePath } from '@/lib/courseCategories'
+import { toUpcomingSessions, type UpcomingSession } from '../../lib/upcomingSessions'
 import { Reveal } from '../ui/Reveal'
 
-/** One name for everything that is coming up: training programmes, webinars, workshops and sessions. */
+/**
+ * What is coming up in Our Academy. Every session belongs to one of its three programmes - Industry Skills, Professional
+ * Skills or Finishing School - and is shown under it.
+ */
 export const upcomingEventsIntro = {
   title: 'Upcoming Training & Events',
   description:
-    'Discover upcoming learning opportunities, expert-led sessions, webinars and professional development events organised by STEM for Society.',
+    'Upcoming courses and sessions from Our Academy: Industry Skills, Professional Skills and Finishing School, led by experts and partner institutions.',
 } as const
 
 const MODE = { ONLINE: 'Online', OFFLINE: 'Offline', HYBRID: 'Hybrid' } as const
-type Range = 'this' | 'next' | 'all'
-const RANGE_LABEL: Record<Range, string> = { this: 'This month', next: 'Next month', all: 'All upcoming' }
 
 const ordinal = (n: number) => {
   const v = n % 100
@@ -32,14 +34,19 @@ const startsOn = (iso: string) => {
 }
 
 function useUpcoming() {
-  return useQuery<StudentTraining[]>({
+  return useQuery<UpcomingSession[]>({
     queryKey: ['trainings', 'upcoming'],
     queryFn: async () => {
-      const res = await withDevPreview(() => api().get<{ data?: StudentTraining[] }>('/trainings'), 'trainings')
-      const startOfToday = dayjs().startOf('day')
-      return (res.data?.data ?? [])
-        .filter((t) => t.startDate && dayjs(t.startDate).isValid() && !dayjs(t.endDate || t.startDate).isBefore(startOfToday))
-        .sort((a, b) => dayjs(a.startDate).valueOf() - dayjs(b.startDate).valueOf())
+      const res = await withDevPreview(async () => {
+        try {
+          return await api().get<{ data?: StudentTraining[] }>('/trainings/upcoming', { params: { limit: 50 } })
+        } catch (error) {
+          // An API without the upcoming route: read the full list and keep the Our Academy courses here.
+          if (isAxiosError(error) && error.response?.status === 404) return api().get<{ data?: StudentTraining[] }>('/trainings')
+          throw error
+        }
+      }, 'upcoming')
+      return toUpcomingSessions(res.data?.data ?? [])
     },
     staleTime: 1000 * 60 * 5,
   })
@@ -58,12 +65,13 @@ function Rule() {
 }
 const COLUMNS = 'lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.6fr)] lg:gap-14'
 
-function Row({ e }: { e: StudentTraining }) {
+function Row({ e }: { e: UpcomingSession }) {
   const time = timeRange(e.startDate, e.endDate)
   const mode = MODE[e.type] ?? 'Online'
   const registered = e.isEnrolled || e.enrolments?.some((x) => x.transactions?.some((t) => t.status === 'success'))
   const host = [e.instructor?.firstName, e.instructor?.lastName].filter(Boolean).join(' ')
   const partner = host || e.instructor?.institutionName
+  const level = finishingSchoolLevelOf(e)
   return (
     <article className={`group relative grid gap-4 py-8 ${COLUMNS} lg:items-center`}>
       <div>
@@ -73,7 +81,7 @@ function Row({ e }: { e: StudentTraining }) {
 
       <div className="relative pr-16">
         <h3 className="t-heading !text-white">
-          <Link to={`/training/${e.id}`} className="outline-offset-4 after:absolute after:-inset-y-8 after:inset-x-0 after:content-['']">
+          <Link to={programmePath(e.academySkill)} aria-label={`${e.title}: see ${e.academySkill} courses`} className="outline-offset-4 after:absolute after:-inset-y-8 after:inset-x-0 after:content-['']">
             {e.title}
           </Link>
         </h3>
@@ -90,8 +98,8 @@ function Row({ e }: { e: StudentTraining }) {
             </li>
           )}
           <li className="flex list-none flex-wrap items-center gap-x-4 gap-y-1 text-white/75">
-            <span>{eventKind(e.title)}</span>
-            {e.category && <span>For {e.category}</span>}
+            <span className="rounded-full bg-white/10 px-3 py-0.5 font-semibold text-tint">{e.academySkill}</span>
+            {level && <span>For {level}</span>}
             {registered && <span className="text-tint">You are registered</span>}
           </li>
         </ul>
@@ -106,49 +114,34 @@ function Row({ e }: { e: StudentTraining }) {
   )
 }
 
+/**
+ * The next few Our Academy sessions across all three programmes. Each session, and each programme button, opens Upcoming
+ * Training & Events filtered to that programme - the same page the Our Academy menu and programme cards lead to.
+ */
 export function UpcomingEvents({ limit = 3, id = 'events' }: { limit?: number; id?: string }) {
   const { data, isPending, isError, refetch } = useUpcoming()
-  const [choice, setChoice] = useState<Range | null>(null)
-  const selectId = useId()
-
-  const inMonth = (iso: string, offset: number) => dayjs(iso).isSame(dayjs().add(offset, 'month'), 'month')
-  const thisMonth = useMemo(() => (data ?? []).filter((e) => inMonth(e.startDate, 0)), [data])
-  // Open on "This month" when it has sessions; otherwise show everything that is coming up.
-  const range: Range = choice ?? (thisMonth.length > 0 ? 'this' : 'all')
-  const shown = useMemo(() => {
-    const all = data ?? []
-    const list = range === 'this' ? thisMonth : range === 'next' ? all.filter((e) => inMonth(e.startDate, 1)) : all
-    return list.slice(0, limit)
-  }, [data, range, thisMonth, limit])
+  const shown = (data ?? []).slice(0, limit)
 
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="section bg-surface">
       <div className="container-x">
         <Reveal className="on-dark rounded-panel bg-deep px-6 py-10 text-white sm:px-10 sm:py-14 lg:px-14">
-          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
-            <h2 id={`${id}-title`} className="text-[1.75rem] leading-tight !font-bold tracking-tight !text-tint uppercase sm:text-[2.5rem]">
-              {upcomingEventsIntro.title}
-            </h2>
-            <div className="relative inline-flex items-center">
-              <label htmlFor={selectId} className="sr-only">
-                Show sessions for
-              </label>
-              <select
-                id={selectId}
-                value={range}
-                onChange={(e) => setChoice(e.target.value as Range)}
-                className="[field-sizing:content] cursor-pointer appearance-none !border-0 !bg-transparent !p-0 !pr-9 !text-[1.75rem] !leading-tight !font-light tracking-tight !text-white uppercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tint sm:!text-[2.5rem]"
-              >
-                {(Object.keys(RANGE_LABEL) as Range[]).map((r) => (
-                  <option key={r} value={r} className="text-ink">
-                    {RANGE_LABEL[r]}
-                  </option>
-                ))}
-              </select>
-              <CaretDown size={28} aria-hidden="true" className="pointer-events-none absolute right-0 text-white" />
-            </div>
-          </div>
+          <h2 id={`${id}-title`} className="text-[1.75rem] leading-tight !font-bold tracking-tight !text-tint uppercase sm:text-[2.5rem]">
+            {upcomingEventsIntro.title}
+          </h2>
           <p className="t-body !mt-4 max-w-2xl text-white/80">{upcomingEventsIntro.description}</p>
+
+          <nav aria-label="Our Academy programmes" className="mt-6 flex flex-wrap gap-2">
+            {ACADEMY_SKILLS.map((s) => (
+              <Link
+                key={s}
+                to={programmePath(s)}
+                className="t-small rounded-full border border-white/40 px-4 py-1.5 font-semibold text-white transition-colors hover:border-tint hover:bg-tint hover:text-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tint"
+              >
+                {s}
+              </Link>
+            ))}
+          </nav>
 
           <div className="mt-8">
             {isPending ? (
@@ -179,16 +172,17 @@ export function UpcomingEvents({ limit = 3, id = 'events' }: { limit?: number; i
                 <CalendarBlank size={32} className="text-tint" aria-hidden="true" />
                 <p className="t-heading !text-white">New training programmes and events will be announced soon</p>
                 <p className="t-body max-w-xl text-white/80">
-                  {range === 'all'
-                    ? 'Follow our community channels or check back shortly for upcoming sessions, webinars and workshops.'
-                    : 'Nothing is scheduled for this period yet. Try another month or see everything that is coming up.'}
+                  Follow our community channels or check back shortly for upcoming Industry Skills, Professional Skills and Finishing School sessions.
                 </p>
               </div>
             )}
           </div>
 
           <div className="mt-8 flex justify-end">
-            <Link to="/training" className="t-label nudge inline-flex items-center gap-2 text-tint underline decoration-tint/40 decoration-2 underline-offset-4 hover:decoration-tint">
+            <Link
+              to={programmePath()}
+              className="t-label nudge inline-flex items-center gap-2 text-tint underline decoration-tint/40 decoration-2 underline-offset-4 hover:decoration-tint"
+            >
               View all training and events
               <ArrowRight size={18} aria-hidden="true" />
             </Link>

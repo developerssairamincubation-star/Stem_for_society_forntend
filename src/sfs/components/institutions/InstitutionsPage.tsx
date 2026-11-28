@@ -25,7 +25,7 @@ export function InstitutionsPage() {
         onEnquire={(plan) => openEnquiry({ mode: 'partner', area: plan.title, layoutId: cardLayoutId(plan.id) })}
         onRequestCurriculum={() => openEnquiry({ mode: 'partner' })}
       />
-      <FaqSection />
+      <FaqSection onContact={() => openEnquiry({ mode: 'custom' })} />
       <CustomSolution onCustom={() => openEnquiry({ mode: 'custom' })} />
 
       <AnimatePresence>

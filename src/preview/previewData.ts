@@ -6,6 +6,7 @@
 import type { Blog } from '@/pages/BlogListing'
 import type { StudentTraining } from '@/pages/Training'
 import type { PreviewKey } from './devPreview'
+import { academySkillOf } from '@/lib/courseCategories'
 
 const now = new Date()
 const at = (offsetDays: number, hour: number, minutes = 0) => {
@@ -82,15 +83,20 @@ export const previewTrainings: StudentTraining[] = [
   sample(6, 'Career Readiness Sprint', 'Undergraduate', cover.finishing, 'HYBRID', '1499', 70, 10),
 ]
 
-/** Skill Development and Finishing School lists. Their topic (the Our Academy menu items) is the category. */
+/**
+ * Our Academy courses. Industry Skills and Professional Skills are Skill Development courses told apart by category; a
+ * Finishing School course's category is its level.
+ */
+const SD = { courseType: 'Skill Development' } as const
+const FS = { courseType: 'Finishing School' } as const
 export const previewCourses: StudentTraining[] = [
-  sample(10, 'Embedded Systems Bootcamp', 'Industry Skills', cover.industry, 'HYBRID', '1499', 7, 15),
-  sample(11, 'Introduction to Robotics and AI', 'Industry Skills', cover.industry, 'ONLINE', '0', 12, 17),
-  sample(12, 'Data Science and Analytics Workshop', 'Industry Skills', cover.network, 'ONLINE', '999', 18, 11),
-  sample(13, 'Leadership and Presentation Skills', 'Professional Skills', cover.professional, 'OFFLINE', '799', 9, 10),
-  sample(14, 'Professional Skills for Researchers', 'Professional Skills', cover.professional, 'ONLINE', '0', 21, 16),
-  sample(15, 'Interview and Portfolio Preparation', 'Finishing School', cover.finishing, 'HYBRID', '1299', 14, 14),
-  sample(16, 'Career Readiness Sprint', 'Finishing School', cover.finishing, 'OFFLINE', '1499', 28, 10),
+  sample(10, 'Embedded Systems Bootcamp', 'Industry Skills', cover.industry, 'HYBRID', '1499', 7, 15, SD),
+  sample(11, 'Introduction to Robotics and AI', 'Industry Skills', cover.industry, 'ONLINE', '0', 12, 17, SD),
+  sample(12, 'Data Science and Analytics Workshop', 'Industry Skills', cover.network, 'ONLINE', '999', 18, 11, SD),
+  sample(13, 'Leadership and Presentation Skills', 'Professional Skills', cover.professional, 'OFFLINE', '799', 9, 10, SD),
+  sample(14, 'Professional Skills for Researchers', 'Professional Skills', cover.professional, 'ONLINE', '0', 21, 16, SD),
+  sample(15, 'Interview and Portfolio Preparation', 'Undergraduate', cover.finishing, 'HYBRID', '1299', 14, 14, FS),
+  sample(16, 'Career Readiness Sprint', 'Class 11 - 12', cover.finishing, 'OFFLINE', '1499', 28, 10, FS),
 ]
 
 const paragraphs = {
@@ -132,10 +138,18 @@ export function previewResponse(key: PreviewKey, arg?: string) {
     case 'blog':
       return { data: { data: previewBlogs.find((b) => b.slug === arg) ?? previewBlogs[0] } }
     case 'courses':
-      return { data: { data: previewCourses } }
+      // arg is the course type a list page asks for; without one, every Our Academy course.
+      return { data: { data: arg ? previewCourses.filter((c) => c.courseType === arg) : previewCourses } }
+    case 'upcoming': {
+      // Mirrors GET /trainings/upcoming: Our Academy courses, soonest first, optionally one programme (arg).
+      const withSkill = previewCourses.map((c) => ({ ...c, academySkill: academySkillOf(c) }))
+      const list = arg ? withSkill.filter((c) => c.academySkill === arg) : withSkill
+      return { data: { data: [...list].sort((a, b) => a.startDate.localeCompare(b.startDate)) } }
+    }
     case 'trainings':
-      return { data: { data: previewTrainings } }
+      // The sample sessions are Finishing School levels; together with the Our Academy courses they cover every programme.
+      return { data: { data: [...previewTrainings.map((t) => ({ ...t, courseType: 'Finishing School' })), ...previewCourses] } }
     case 'training':
-      return { data: { data: previewTrainings.find((t) => t.id === arg) ?? previewTrainings[0] } }
+      return { data: { data: [...previewTrainings, ...previewCourses].find((t) => t.id === arg) ?? previewTrainings[0] } }
   }
 }

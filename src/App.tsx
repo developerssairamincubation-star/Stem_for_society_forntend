@@ -20,11 +20,11 @@ const AdminBlogs = lazyWithRetry(() => import("./pages/admin/AdminBlogs"));
 const AdminBlogSpotlight = lazyWithRetry(() => import("./pages/admin/AdminBlogSpotlight"));
 const AdminCampusAmbassador = lazyWithRetry(() => import("./pages/admin/AdminCampusAmbassador"));
 const AdminHome = lazyWithRetry(() => import("./pages/admin/AdminHome"));
-const AdminInstitutionRegistrations = lazyWithRetry(() => import("./pages/admin/AdminInstitutionPlan"));
-const AdminInstitutionPlanBookings = lazyWithRetry(() => import("./pages/admin/AdminInstitutionPlanBookings"));
 const AdminPartners = lazyWithRetry(() => import("./pages/admin/AdminParnters"));
 const AdminPartnerDetails = lazyWithRetry(() => import("./pages/admin/AdminPartnerDetails"));
-const AdminIndividual = lazyWithRetry(() => import("./pages/admin/AdminIndividual"));
+const AdminInstitutions = lazyWithRetry(() => import("./pages/admin/AdminInstitutions"));
+const AdminInquiriesRedirect = lazyWithRetry(() => import("./pages/admin/AdminInquiriesRedirect"));
+const AdminInquiryDetails = lazyWithRetry(() => import("./pages/admin/AdminInquiryDetails"));
 const AdminSchedules = lazyWithRetry(() => import("./pages/admin/AdminSchedules"));
 const AdminSignIn = lazyWithRetry(() => import("./pages/admin/AdminSignIn"));
 const AdminStudentDetails = lazyWithRetry(() => import("./pages/admin/AdminStudentDetails"));
@@ -53,7 +53,6 @@ const ForgotPassword = lazyWithRetry(() => import("./pages/forgotPassword"));
 const SignUp = lazyWithRetry(() => import("./pages/Signup"));
 const Training = lazyWithRetry(() => import("./pages/Training"));
 const TrainingSpotlight = lazyWithRetry(() => import("./pages/TrainingSpotlight"));
-const ExploreProgramDashboard = lazyWithRetry(() => import("./pages/ExploreProgramDashboard"));
 const CampusAmbassadorDash = lazyWithRetry(() => import("./pages/CampusAmbassadorDash"));
 const CampusAmbassadorBooking = lazyWithRetry(() => import("./pages/CampusAmbassadorBooking"));
 const PartnerRole = lazyWithRetry(() => import("./pages/PartnerRole"));
@@ -68,10 +67,8 @@ const Community = lazyWithRetry(() => import("./pages/Community"));
 const Blog = lazyWithRetry(() => import("./pages/Blog"));
 const BlogArticle = lazyWithRetry(() => import("./pages/BlogArticle"));
 const BlogPost = lazyWithRetry(() => import("./pages/BlogPost"));
-const InstitutionBookingFlow = lazyWithRetry(() => import("./pages/InstitutionBookingFlow"));
-const FinishingSchool = lazyWithRetry(() => import("./pages/FinishingSchool"));
 const AcademyDetail = lazyWithRetry(() => import("./pages/AcademyDetail"));
-const SkillDevelopment = lazyWithRetry(() => import("./pages/SkillDevelopment"));
+const LegacyAcademyRedirect = lazyWithRetry(() => import("./pages/LegacyAcademyRedirect"));
 const AuthCallback = lazyWithRetry(() => import("./pages/AuthCallback"));
 const PrivacyPolicy = lazyWithRetry(() => import("./components1/PrivacyPolicy"));
 const RefundPolicy = lazyWithRetry(() => import("./components1/RefundPolicy"));
@@ -227,10 +224,7 @@ function App() {
               <Routes>
               <Route path="/" element={<AppLayout />}>
                 <Route index element={<Home />} />
-                <Route
-                  path="/explore-program-dashboard"
-                  element={<ExploreProgramDashboard />}
-                />
+                <Route path="/explore-program-dashboard" element={<Navigate to="/institutions" replace />} />
                 <Route path="/institutions" element={<Institutions />} />
                 {/* The old site's institution URL (including its spelling) keeps working. */}
                 <Route path="/insituion-individual" element={<Navigate to="/institutions" replace />} />
@@ -261,11 +255,15 @@ function App() {
                 <Route path="/partner-signin" element={<InstitutionLogin />} />
                 <Route path="/courses" element={<Courses />} />
                 <Route path="/course-detail/:id" element={<CourseDetail />} />
+                {/* Old Our Academy pages: now Upcoming Training & Events, filtered by programme. */}
                 <Route
                   path="/skill-development"
-                  element={<SkillDevelopment />}
+                  element={<LegacyAcademyRedirect />}
                 />
-                <Route path="/finishing-school" element={<FinishingSchool />} />
+                <Route
+                  path="/finishing-school"
+                  element={<LegacyAcademyRedirect programme="Finishing School" />}
+                />
                 <Route
                   path="/academy-detail/:courseId"
                   element={<AcademyDetail />}
@@ -273,10 +271,7 @@ function App() {
                 <Route path="/blog" element={<Blog />} />
                 <Route path="/blog-article" element={<BlogArticle />} />
                 <Route path="/blog-post/:id" element={<BlogPost />} />
-                <Route
-                  path="/institution-booking"
-                  element={<InstitutionBookingFlow />}
-                />
+                <Route path="/institution-booking" element={<Navigate to="/institutions" replace />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route
                   path="/campus-ambassador-booking"
@@ -293,6 +288,11 @@ function App() {
               <Route path="/admin/signin" element={<AdminSignIn />} />
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<AdminHome />} />
+                <Route path="institutions" element={<AdminInstitutions />} />
+                {/* The old Inquiries list: institution ones moved to Institutions,
+                    Partner With Us ones to the Partners page's registrations tab. */}
+                <Route path="inquiries" element={<AdminInquiriesRedirect />} />
+                <Route path="inquiries/:id" element={<AdminInquiryDetails />} />
                 <Route path="trainings" element={<AdminTrainings />} />
                 <Route
                   path="trainings/:id"
@@ -310,18 +310,18 @@ function App() {
                   path="applications"
                   element={<AdminApplicationsLayout />}
                 >
-                  <Route index element={<AdminIndividual />} />
+                  <Route index element={<AdminCampusAmbassador />} />
                   <Route
                     path="ca-programs"
-                    element={<AdminCampusAmbassador />}
+                    element={<Navigate to="/admin/applications" replace />}
                   />
                   <Route
                     path="institutions"
-                    element={<AdminInstitutionRegistrations />}
+                    element={<Navigate to="/admin/institutions" replace />}
                   />
                   <Route
                     path="institution-plans"
-                    element={<AdminInstitutionPlanBookings />}
+                    element={<Navigate to="/admin/institutions" replace />}
                   />
                   <Route path="*" element={<BareNotFound />} />
                 </Route>

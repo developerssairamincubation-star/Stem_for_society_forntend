@@ -22,6 +22,8 @@ interface EventCardProps {
   isExpired?: boolean;
   category?: string;
   description?: string;
+  /** Where the row leads. Defaults to the session page, /training/:id. */
+  href?: string;
 }
 
 const MODE_LABEL = { ONLINE: "Online", OFFLINE: "Offline", HYBRID: "Hybrid" } as const;
@@ -30,7 +32,7 @@ const MODE_LABEL = { ONLINE: "Online", OFFLINE: "Offline", HYBRID: "Hybrid" } as
  * Session row for the seminars list: a date badge, the poster, the details and a round arrow into the session.
  * The whole row is one link to /training/:id (the same destination as the old Register and View details buttons).
  */
-const EventCard: React.FC<EventCardProps> = ({ title, date, startIso, endIso, location, mode, id, posterUrl, price, isEnrolled, category, description }) => {
+const EventCard: React.FC<EventCardProps> = ({ title, date, startIso, endIso, location, mode, id, posterUrl, price, isEnrolled, category, description, href }) => {
   const start = dayjs(startIso);
   const hasDate = !!startIso && start.isValid();
   const modeKey = mode ?? (location ? "OFFLINE" : "ONLINE");
@@ -81,7 +83,7 @@ const EventCard: React.FC<EventCardProps> = ({ title, date, startIso, endIso, lo
         </div>
 
         <h3 className="t-heading line-clamp-2">
-          <Link to={`/training/${id}`} className="outline-offset-4 after:absolute after:inset-0 after:content-['']">
+          <Link to={href ?? `/training/${id}`} className="outline-offset-4 after:absolute after:inset-0 after:content-['']">
             {title}
           </Link>
         </h3>
