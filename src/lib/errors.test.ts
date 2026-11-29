@@ -114,3 +114,27 @@ describe("messageError", () => {
     expect(error.isGeneric).toBe(true);
   });
 });
+
+describe("correlation id", () => {
+  it("reuses the id the API echoed, so the visitor's reference matches the API log and Sentry", () => {
+    const error = axiosErrorWith(500, {});
+    error.response!.headers = { "x-correlation-id": "abc12345" };
+    expect(normalizeError(error).correlationId).toBe("abc12345");
+  });
+
+  it("falls back to the id the request was sent with when no response came back", () => {
+    const error = new AxiosError("Network Error");
+    const headers = new AxiosHeaders();
+    headers.set("X-Correlation-Id", "req98765");
+    error.config = { headers, url: "/things", method: "get" };
+    expect(normalizeError(error).correlationId).toBe("req98765");
+  });
+
+  it("ignores a malformed header and makes a fresh id", () => {
+    const error = axiosErrorWith(500, {});
+    error.response!.headers = { "x-correlation-id": "<script>" };
+    const id = normalizeError(error).correlationId;
+    expect(id).not.toBe("<script>");
+    expect(id).toMatch(/^[0-9a-f]{8}$/);
+  });
+});

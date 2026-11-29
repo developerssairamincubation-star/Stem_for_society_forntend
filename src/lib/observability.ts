@@ -205,16 +205,14 @@ export function initObservability(): void {
          * Which requests carry the trace header onward.
          *
          * Naming the API here makes the SDK add sentry-trace and baggage
-         * headers to every call. The API allowlists request headers, so until
-         * it admits those two, adding them fails CORS preflight and breaks
-         * EVERY request from the browser - which is exactly what happened.
-         *
-         * Off by default for that reason, mirroring VITE_SEND_CORRELATION_HEADER.
-         * Deploy the API with "sentry-trace" and "baggage" in allowedHeaders,
-         * then set VITE_SENTRY_TRACE_API=true to join browser and server traces.
+         * headers to every call, so a browser trace and the API's spans for
+         * the same request appear as one trace in Sentry. The API allowlists
+         * request headers; it has admitted those two since main, so this is on
+         * by default. An older API would fail CORS preflight on EVERY request
+         * (which happened once) - set VITE_SENTRY_TRACE_API=false for that.
          */
         tracePropagationTargets:
-          import.meta.env.VITE_SENTRY_TRACE_API === "true"
+          import.meta.env.VITE_SENTRY_TRACE_API !== "false"
             ? ["localhost", ...(API_URL ? [API_URL] : [])]
             : [],
         // Replays are the scarcest free-tier resource: capture them only for

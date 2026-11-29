@@ -12,12 +12,12 @@ interface ImportMetaEnv {
 	readonly VITE_SENTRY_TRACES_SAMPLE_RATE?: string;
 	readonly VITE_SENTRY_REPLAY?: string;
 	readonly VITE_APP_VERSION?: string;
-	/* Join browser and API traces. Requires the API to allow the
-	   sentry-trace and baggage headers in CORS first. */
+	/* Join browser and API traces. On unless "false"; the API must allow the
+	   sentry-trace and baggage headers in CORS (it does since main). */
 	readonly VITE_SENTRY_TRACE_API?: string;
 
-	/* Send X-Correlation-Id on API requests. Requires the API to whitelist
-	   that header in its CORS allowedHeaders first. */
+	/* Send X-Correlation-Id on API requests. On unless "false"; the API must
+	   allow that header in CORS (it does since main). */
 	readonly VITE_SEND_CORRELATION_HEADER?: string;
 }
 

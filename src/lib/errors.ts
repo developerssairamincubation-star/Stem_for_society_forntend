@@ -74,6 +74,40 @@ export function newCorrelationId(): string {
   return Math.random().toString(16).slice(2, 10);
 }
 
+const CORRELATION_HEADER = "x-correlation-id";
+const VALID_CORRELATION_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+function headerValue(headers: unknown, name: string): string | undefined {
+  if (!headers || typeof headers !== "object") return undefined;
+  // Plain objects and AxiosHeaders both keep headers as own properties, in
+  // whatever case they were set with.
+  const record = headers as Record<string, unknown>;
+  const value =
+    record[name] ??
+    Object.entries(record).find(([key]) => key.toLowerCase() === name)?.[1];
+  return typeof value === "string" && VALID_CORRELATION_ID.test(value)
+    ? value
+    : undefined;
+}
+
+/**
+ * The id the failed API call carried, so the reference the visitor sees, the
+ * API's request log line and both Sentry projects (tag `correlation_id`) all
+ * show the same value. The API echoes the header back; the request's own
+ * header is the fallback when the response never arrived.
+ */
+export function correlationIdFromRequest(cause: unknown): string | undefined {
+  if (!cause || typeof cause !== "object") return undefined;
+  const error = cause as {
+    response?: { headers?: unknown };
+    config?: { headers?: unknown };
+  };
+  return (
+    headerValue(error.response?.headers, CORRELATION_HEADER) ??
+    headerValue(error.config?.headers, CORRELATION_HEADER)
+  );
+}
+
 /**
  * Markers that mean a string is leaking internals. A server message matching
  * any of these is dropped in favour of our own generic copy.
@@ -303,7 +337,7 @@ function safeUrl(url?: string): string {
 export function normalizeError(cause: unknown): AppError {
   if (isAppError(cause)) return cause;
 
-  const correlationId = newCorrelationId();
+  const correlationId = correlationIdFromRequest(cause) ?? newCorrelationId();
 
   const build = (
     kind: ErrorKind,

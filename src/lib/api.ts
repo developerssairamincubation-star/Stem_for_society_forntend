@@ -111,15 +111,15 @@ const api = (queryKeyName: string = "auth") => {
     }
 
     /**
-     * Lets a backend log line be matched to the reference id the user sees.
+     * Lets a backend log line and its Sentry event be matched to the
+     * reference id the user sees (normalizeError reuses this id).
      *
-     * Off by default, and deliberately so: the API lists its allowed headers
-     * explicitly, so sending a header it has not whitelisted fails CORS
-     * preflight and breaks *every* request. Deploy the API with
-     * "X-Correlation-Id" in `allowedHeaders` first, then set
-     * VITE_SEND_CORRELATION_HEADER=true here.
+     * On by default: the API admits "X-Correlation-Id" in its CORS
+     * allowedHeaders (main and version-3). Set
+     * VITE_SEND_CORRELATION_HEADER=false only for an API older than that,
+     * where the unknown header would fail preflight on every request.
      */
-    if (import.meta.env.VITE_SEND_CORRELATION_HEADER === "true") {
+    if (import.meta.env.VITE_SEND_CORRELATION_HEADER !== "false") {
       config.headers["X-Correlation-Id"] = newCorrelationId();
     }
 
