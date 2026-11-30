@@ -454,7 +454,7 @@ export default function PartnerEditCourse() {
                       radius="md"
                     />
                     <Grid>
-                      <Grid.Col span={6}>
+                      <Grid.Col span={{ base: 12, sm: 6 }}>
                         <Select
                           label="Our Academy programme"
                           placeholder="Choose a programme"
@@ -481,7 +481,7 @@ export default function PartnerEditCourse() {
                         />
                       </Grid.Col>
                       {form.values.academySkill === "Finishing School" && (
-                        <Grid.Col span={6}>
+                        <Grid.Col span={{ base: 12, sm: 6 }}>
                           <Select
                             label="Level"
                             placeholder="Choose a level"
@@ -497,7 +497,7 @@ export default function PartnerEditCourse() {
                           />
                         </Grid.Col>
                       )}
-                      <Grid.Col span={6}>
+                      <Grid.Col span={{ base: 12, sm: 6 }}>
                         <NumberInput
                           label="Course Cost (₹)"
                           placeholder="Minimum ₹10"
@@ -516,7 +516,7 @@ export default function PartnerEditCourse() {
                   <Stack gap="lg">
                     <Title order={4}>Logistics & Schedule</Title>
                     <Grid>
-                      <Grid.Col span={6}>
+                      <Grid.Col span={{ base: 12, sm: 6 }}>
                         <Select
                           label="Delivery Type"
                           data={[
@@ -531,7 +531,7 @@ export default function PartnerEditCourse() {
                         />
                       </Grid.Col>
                       {needsMeetingLink(form.values.type) && (
-                        <Grid.Col span={6}>
+                        <Grid.Col span={{ base: 12, sm: 6 }}>
                           <TextInput
                             label="Meeting Link"
                             withAsterisk
@@ -542,7 +542,7 @@ export default function PartnerEditCourse() {
                         </Grid.Col>
                       )}
                       {form.values.type !== "ONLINE" && (
-                        <Grid.Col span={6}>
+                        <Grid.Col span={{ base: 12, sm: 6 }}>
                           <TextInput
                             label="Physical Location"
                             placeholder="Venue address"
@@ -642,7 +642,7 @@ export default function PartnerEditCourse() {
                             radius="md"
                           />
                           <Grid>
-                            <Grid.Col span={6}>
+                            <Grid.Col span={{ base: 12, sm: 6 }}>
                               <DateInput
                                 label="Scheduled Date"
                                 required
@@ -650,7 +650,7 @@ export default function PartnerEditCourse() {
                                 radius="md"
                               />
                             </Grid.Col>
-                            <Grid.Col span={6}>
+                            <Grid.Col span={{ base: 12, sm: 6 }}>
                               <TextInput
                                 label="Video/Resource URL (Optional)"
                                 placeholder="YouTube/Drive Link"

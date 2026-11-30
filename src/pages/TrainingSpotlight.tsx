@@ -1,4 +1,5 @@
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
+import { safeHref } from "@/lib/safeHref";
 import { clientSafeText } from "@/lib/errors";
 import { Alert, Rating, Textarea } from "@mantine/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -292,8 +293,8 @@ function TrainingSpotlight() {
       </div>
 
       <section className="section !pt-12 sm:!pt-14" aria-label="Session details">
-        <div className="container-x grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-14">
-          <div className="grid content-start gap-8">
+        <div className="container-x grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-14">
+          <div className="grid min-w-0 content-start gap-8">
             <Reveal className="card p-6 sm:p-8">
               <h2 className="t-heading">About this session</h2>
               <p className="t-body mt-3 whitespace-pre-line text-ink/80">{event.description}</p>
@@ -404,9 +405,13 @@ function TrainingSpotlight() {
                     <div className={detail}>
                       <dt className={label}>Event link</dt>
                       <dd className={`${value} break-all`}>
-                        <a href={event.link} target="_blank" rel="noreferrer" className="text-deep underline decoration-tint decoration-2 underline-offset-4 hover:decoration-deep">
-                          {event.link}
-                        </a>
+                        {safeHref(event.link) ? (
+                          <a href={safeHref(event.link)} target="_blank" rel="noreferrer" className="text-deep underline decoration-tint decoration-2 underline-offset-4 hover:decoration-deep">
+                            {event.link}
+                          </a>
+                        ) : (
+                          event.link
+                        )}
                       </dd>
                     </div>
                   )}

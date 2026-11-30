@@ -24,7 +24,16 @@ export function LoginPage() {
   const [googleBusy, setGoogleBusy] = useState(false)
 
   const returnTo = params.get('returnTo')
-  const safeReturnTo = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/'
+  // Same-site paths only. "/\evil.com" passed the old "/" but not "//" test,
+  // and browsers read a backslash as a slash, so it pointed off-site.
+  const safeReturnTo =
+    returnTo &&
+    returnTo.startsWith('/') &&
+    !returnTo.includes('\\') &&
+    !returnTo.startsWith('//') &&
+    ![...returnTo].some((c) => c.charCodeAt(0) < 32)
+      ? returnTo
+      : '/'
 
   const student = useUser({
     extraOnSuccess: () => {

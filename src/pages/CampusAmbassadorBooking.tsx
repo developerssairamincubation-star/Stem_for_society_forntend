@@ -201,7 +201,6 @@ const CampusAmbassadorBooking = () => {
       linkedin: formData.linkedin,
     };
 
-    console.log("🚀 ~ handleSubmit ~ backendData:", backendData);
     mutate(backendData);
   };
 

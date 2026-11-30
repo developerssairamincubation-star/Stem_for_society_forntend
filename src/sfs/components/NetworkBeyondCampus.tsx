@@ -14,9 +14,9 @@ export function NetworkBeyondCampus() {
   return (
     <section id="network" aria-labelledby="network-title" className="section bg-white">
       <div className="container-x">
-        <div ref={ref} className="on-dark grid overflow-hidden rounded-panel bg-deep lg:min-h-[32rem] lg:grid-cols-[1.05fr_1fr]">
+        <div ref={ref} className="on-dark grid grid-cols-1 overflow-hidden rounded-panel bg-deep lg:min-h-[32rem] lg:grid-cols-[1.05fr_1fr]">
           {/* Copy */}
-          <div className="panel-pad flex flex-col justify-center">
+          <div className="panel-pad flex min-w-0 flex-col justify-center">
             <Reveal>
               <h2 id="network-title" className="t-title !text-white">
                 Your Network. <span className="text-tint">Your Next Opportunity.</span>

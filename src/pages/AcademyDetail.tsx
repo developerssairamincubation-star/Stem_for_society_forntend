@@ -1,4 +1,5 @@
 import { clientSafeText } from "@/lib/errors";
+import { safeHref } from "@/lib/safeHref";
 import { useState, useCallback, useEffect } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { Input } from "@/components1/ui/input";
@@ -523,8 +524,8 @@ const AcademyDetail = () => {
       />
 
       <section className="section" aria-label="Course information">
-        <div className="container-x grid gap-8 lg:grid-cols-[1fr_24rem] lg:gap-12">
-          <div className="grid content-start gap-6">
+        <div className="container-x grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
+          <div className="grid min-w-0 content-start gap-6">
             {/* Session Overview */}
             <Reveal className={panel}>
               <h2 className="t-heading">Session Overview</h2>
@@ -649,10 +650,10 @@ const AcademyDetail = () => {
                       <p>
                         Enrolled on: <span className="font-medium">{formatDate(course.enrolments[0]?.createdAt)}</span>
                       </p>
-                      {course.link && (
+                      {safeHref(course.link) && (
                         <p className="mt-1">
                           Course Link:{" "}
-                          <a href={course.link} target="_blank" rel="noopener noreferrer" className="font-medium underline">
+                          <a href={safeHref(course.link)} target="_blank" rel="noopener noreferrer" className="font-medium underline">
                             Access Course
                           </a>
                         </p>
@@ -660,8 +661,8 @@ const AcademyDetail = () => {
                     </div>
                   )}
 
-                  {course.link && (
-                    <a href={course.link} target="_blank" rel="noopener noreferrer" className="btn btn-inverse mt-5 w-full !text-green-800">
+                  {safeHref(course.link) && (
+                    <a href={safeHref(course.link)} target="_blank" rel="noopener noreferrer" className="btn btn-inverse mt-5 w-full !text-green-800">
                       <ArrowSquareOut size={18} aria-hidden="true" />
                       Access Course
                     </a>

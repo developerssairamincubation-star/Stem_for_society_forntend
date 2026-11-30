@@ -3,7 +3,7 @@ import { AxiosError } from "axios";
 import { useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL } from "../Constants";
-import { api } from "./api";
+import { api, clearAuthStorage } from "./api";
 import { BlogStepperContext } from "./context";
 import {
   GenericError,
@@ -104,12 +104,10 @@ export function useUser({ extraOnSuccess = () => null }: UseUserArgs = {}) {
     // CLEAR ALL CACHED DATA
     queryClient.clear();
     queryClient.setQueryData(["auth"], null);
-    localStorage.removeItem("studentAuth");
-    
-    // Clear any other related localStorage items
-    localStorage.removeItem("partnerAuth");
-    localStorage.removeItem("adminAuth");
-    
+    // Removes every role's stored session and the Google (Supabase) one, which
+    // otherwise signed the next person on a shared computer back in.
+    clearAuthStorage();
+
     navigate("/login");
   };
 
@@ -215,9 +213,11 @@ export function usePartner({ extraOnSuccess = () => null }: UseUserArgs = {}) {
     signIn: signInUser,
     signOut: () => {
       navigate("/partner/signin");
+      // clear(), not invalidate: cached partner data (students' contact
+      // details, payouts) must not outlive the session in this tab.
+      queryClient.clear();
       queryClient.setQueryData(["partnerAuth"], null);
       localStorage.removeItem("partnerAuth");
-      queryClient.invalidateQueries({ queryKey: ["partner"] });
     },
   };
 }
@@ -311,6 +311,8 @@ export function useAdmin({ extraOnSuccess = () => null }: UseUserArgs = {}) {
     signIn: signInUser,
     signOut: () => {
       navigate("/admin/signin");
+      // Admin caches hold student and enquiry personal data; drop it all.
+      queryClient.clear();
       queryClient.setQueryData(["adminAuth"], null);
       localStorage.removeItem("adminAuth");
     },

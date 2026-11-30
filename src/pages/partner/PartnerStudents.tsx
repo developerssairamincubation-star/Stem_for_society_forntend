@@ -64,7 +64,7 @@ export default function PartnerStudents() {
   const students = data?.data;
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-6 space-y-6 animate-in fade-in duration-500">
+    <div className="w-full max-w-7xl mx-auto p-3 sm:p-6 space-y-6 animate-in fade-in duration-500">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="animate-in slide-in-from-left duration-500">

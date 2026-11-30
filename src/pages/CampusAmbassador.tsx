@@ -73,7 +73,6 @@ export default function CampusAmbassador() {
   };
 
   const handleSubmit = () => {
-    console.log("🚀 ~ handleSubmit ~ formData:", formData);
     mutate(formData);
   };
 

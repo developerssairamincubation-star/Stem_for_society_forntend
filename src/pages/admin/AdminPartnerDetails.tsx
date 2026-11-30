@@ -140,7 +140,7 @@ function AdminPartnerDetails() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
+    <div className="w-full max-w-7xl mx-auto p-3 sm:p-6 space-y-6">
       <div className="flex items-center gap-4 mb-4">
         <Button
           variant="subtle"
@@ -152,7 +152,7 @@ function AdminPartnerDetails() {
         </Button>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm p-6 md:p-8">
+      <div className="bg-white rounded-xl shadow-sm p-3 sm:p-6 md:p-8">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8">
           <div className="flex items-center gap-3">
             <h1 className="text-3xl font-bold text-gray-900">

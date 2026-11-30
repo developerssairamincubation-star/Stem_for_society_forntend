@@ -1,4 +1,5 @@
 import { clientSafeText } from "@/lib/errors";
+import { safeHref } from "@/lib/safeHref";
 import { useState, useCallback } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { ArrowLeft, CheckCircle, Certificate, ArrowSquareOut, CalendarBlank, MapPin, UserCircle } from "@phosphor-icons/react";
@@ -465,8 +466,8 @@ function RatingAndFeedback({
                   <span className="t-label">Already Enrolled</span>
                 </div>
 
-                {training.link && (
-                  <button type="button" onClick={() => window.open(training.link, "_blank")} className="btn btn-primary w-full">
+                {safeHref(training.link) && (
+                  <button type="button" onClick={() => window.open(safeHref(training.link), "_blank", "noopener,noreferrer")} className="btn btn-primary w-full">
                     <ArrowSquareOut size={18} aria-hidden="true" />
                     Access Course
                   </button>

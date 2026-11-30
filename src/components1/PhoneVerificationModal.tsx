@@ -55,7 +55,7 @@ const PhoneVerificationModal = ({
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md rounded-panel bg-white p-8 shadow-overlay"
+        className="max-h-[90svh] w-full max-w-md overflow-y-auto overscroll-contain rounded-panel bg-white p-6 shadow-overlay sm:p-8"
       >
         {/* Header */}
         <div className="mb-6 text-center">

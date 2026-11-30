@@ -1,4 +1,5 @@
 import BlogContent from "../components/BlogContent";
+import { safeHref } from "@/lib/safeHref";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CaretLeft } from "@phosphor-icons/react";
 import { PageFrame, PageHero } from "@/sfs/components/page/PageFrame";
@@ -86,8 +87,8 @@ function BlogSpotlight() {
       />
 
       <article className="section">
-        <div className="container-x grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-16">
-          <Reveal className="content prose-sfs">
+        <div className="container-x grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-16">
+          <Reveal className="content prose-sfs min-w-0">
             <BlogContent markdownContent={blog.content}></BlogContent>
           </Reveal>
 
@@ -101,8 +102,8 @@ function BlogSpotlight() {
                 <p className="t-heading mt-1">{blog.blogAuthor.name}</p>
                 {blog.blogAuthor.designation && <p className="t-small mt-1 text-ink/70">{blog.blogAuthor.designation}</p>}
               </div>
-              {blog.blogAuthor.linkedin && (
-                <a href={blog.blogAuthor.linkedin} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
+              {safeHref(blog.blogAuthor.linkedin) && (
+                <a href={safeHref(blog.blogAuthor.linkedin)} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
                   LinkedIn profile
                 </a>
               )}

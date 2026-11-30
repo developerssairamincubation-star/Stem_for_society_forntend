@@ -364,7 +364,7 @@ export default function AdminTrainingSpotlight() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
+    <div className="w-full max-w-7xl mx-auto p-3 sm:p-6 space-y-6">
       <div className="flex items-center gap-4 mb-4">
         <Button
           variant="subtle"
@@ -379,7 +379,7 @@ export default function AdminTrainingSpotlight() {
       {!training || Object.keys(training).length === 0 ? (
         <Errorbox message="No data! Must be an invalid link. Please refresh or go back and try again" />
       ) : (
-        <div className="bg-white rounded-xl shadow-sm p-6 md:p-8">
+        <div className="bg-white rounded-xl shadow-sm p-3 sm:p-6 md:p-8">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
             <div className="flex items-center gap-3 mb-4 sm:mb-0">
               <h1 className="text-3xl font-bold text-gray-900">

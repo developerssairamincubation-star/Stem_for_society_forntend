@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { AuthShell } from "@/sfs/components/auth/AuthShell";
+import { useMediaQuery } from "@/sfs/hooks/useMediaQuery";
 import { usePartnerSignupOtp } from "@/hooks/usePartnerSignupOtp";
 import { api } from "../../lib/api";
 import { usePartner } from "../../lib/hooks";
@@ -67,6 +68,8 @@ function usePartnerSignUp() {
 function PartnerSignUp() {
   const { user } = usePartner();
 
+  // Stack the sign-up choice on phones, where the long label was cut off.
+  const isPhone = useMediaQuery("(max-width: 639.98px)");
   const [formData, setFormData] = useState<PartnerSignUpForm>({
     companyName: "",
     email: "",
@@ -176,6 +179,7 @@ function PartnerSignUp() {
             { label: "We're an institution / corporate", value: "institution" },
           ]}
           className="sm:col-span-2"
+          orientation={isPhone ? "vertical" : "horizontal"}
           onChange={(e) =>
             setFormData((prev) => ({
               ...prev,

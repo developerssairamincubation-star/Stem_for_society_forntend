@@ -1,4 +1,4 @@
-import { createTheme, MantineProvider } from "@mantine/core";
+import { createTheme, Input, MantineProvider } from "@mantine/core";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import { useEffect, useState, Suspense } from "react";
@@ -178,6 +178,11 @@ const theme = createTheme({
   fontFamily: "'Poppins', sans-serif",
   fontFamilyMonospace: "'Poppins', sans-serif",
   headings: { fontFamily: "'Poppins', sans-serif" },
+  components: {
+    // Every Mantine input (TextInput, Select, DateInput, ...) gets a class that
+    // index.css bumps to 16px on phones, so iOS Safari stops zooming on focus.
+    Input: Input.extend({ classNames: { input: "sfs-mobile-input" } }),
+  },
 });
 
 function ReactQueryDevtoolsGate() {

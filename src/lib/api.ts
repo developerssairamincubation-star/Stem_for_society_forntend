@@ -75,6 +75,13 @@ export function clearAuthStorage() {
       /* storage may be unavailable; nothing else to do */
     }
   }
+  // A leftover Google session would sign the next person straight back in.
+  // Loaded on demand so the Supabase SDK stays out of the first page load.
+  void import("./supabase")
+    .then(({ endSupabaseSession }) => endSupabaseSession())
+    .catch(() => {
+      /* chunk failed to load; nothing else to do */
+    });
 }
 
 const api = (queryKeyName: string = "auth") => {

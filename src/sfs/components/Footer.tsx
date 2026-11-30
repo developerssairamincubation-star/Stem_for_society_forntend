@@ -42,7 +42,8 @@ const legal = [
 ]
 
 const heading = 't-label mb-4 uppercase tracking-wide !text-white'
-const link = 't-body text-white/80 transition-colors duration-200 hover:text-white'
+// py-2 gives each link a tap target of about 40px; the list gap shrinks to match.
+const link = 't-body inline-block py-2 text-white/80 transition-colors duration-200 hover:text-white'
 
 function Newsletter() {
   const [status, setStatus] = useState<'idle' | 'sending' | 'done' | 'error'>('idle')
@@ -131,7 +132,7 @@ export function Footer() {
           {/* Explore */}
           <nav aria-label="Explore">
             <h2 className={heading}>Explore</h2>
-            <ul className="space-y-3 p-0">
+            <ul className="space-y-1 p-0">
               {explore.map((l) => (
                 <li key={l.id} className="list-none">
                   <SmartLink href={sectionHref(l.href)} className={link}>
@@ -145,7 +146,7 @@ export function Footer() {
           {/* Important links */}
           <nav aria-label="Important links">
             <h2 className={heading}>Important Links</h2>
-            <ul className="space-y-3 p-0">
+            <ul className="space-y-1 p-0">
               {important.map((l) => (
                 <li key={l.label} className="list-none">
                   <SmartLink href={l.href} className={link}>
@@ -167,10 +168,10 @@ export function Footer() {
         <div className="mt-12 flex flex-col gap-4 border-t border-white/25 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-2">
             <p className="t-small text-white/80">© {YEAR} STEM for Society. All rights reserved.</p>
-            <ul className="t-small flex flex-wrap gap-x-5 gap-y-1 p-0 text-white/80">
+            <ul className="t-small flex flex-wrap gap-x-5 gap-y-0 p-0 text-white/80">
               {legal.map((l) => (
                 <li key={l.label} className="list-none">
-                  <SmartLink href={l.href} className="hover:text-white hover:underline">
+                  <SmartLink href={l.href} className="inline-block py-2 hover:text-white hover:underline">
                     {l.label}
                   </SmartLink>
                 </li>

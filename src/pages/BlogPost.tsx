@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeHref } from "@/lib/safeHref";
 import { ArrowLeft, ShareNetwork, ArrowSquareOut } from '@phosphor-icons/react';
 import { PageFrame } from '@/sfs/components/page/PageFrame';
 import { PageLoading } from '@/sfs/components/page/PageStatus';
@@ -24,15 +25,9 @@ function useBlog(slug: string) {
   });
 };
 
-// Helper function to check if a string is a valid URL
-const isValidUrl = (string: string) => {
-  try {
-    new URL(string);
-    return true;
-  } catch (_) {
-    return false;
-  }
-};
+// A reference is a link only if it is a safe web address; `new URL()` alone
+// also accepted javascript: and data: values.
+const isValidUrl = (string: string) => Boolean(safeHref(string)) && /^(https?:)?\/\//i.test(string.trim());
 
 // Helper function to format URL for display
 const formatUrlForDisplay = (url: string) => {
@@ -122,7 +117,7 @@ const BlogPost = () => {
                     <span className="shrink-0 font-medium text-ink/60">[{index + 1}]</span>
                     {isValidUrl(reference) ? (
                       <a
-                        href={reference}
+                        href={safeHref(reference)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-start gap-1.5 break-all text-deep underline decoration-tint decoration-2 underline-offset-4 hover:decoration-deep"

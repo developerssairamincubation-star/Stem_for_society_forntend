@@ -165,7 +165,7 @@ export default function PartnerTrainings() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-6 space-y-6 animate-in fade-in duration-500">
+    <div className="w-full max-w-7xl mx-auto p-3 sm:p-6 space-y-6 animate-in fade-in duration-500">
       {/* Delete Confirmation Modal */}
       <Modal
         opened={!!deleteId}

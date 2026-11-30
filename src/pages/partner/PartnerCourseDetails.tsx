@@ -172,7 +172,7 @@ export default function PartnerCourseDetails() {
   const approvalStatus = getApprovalStatus(event);
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-6 space-y-6 animate-in fade-in duration-500">
+    <div className="w-full max-w-7xl mx-auto p-3 sm:p-6 space-y-6 animate-in fade-in duration-500">
       {/* Pending-feedback decision */}
       <Modal
         opened={feedbackPrompt !== null}
@@ -269,7 +269,7 @@ export default function PartnerCourseDetails() {
           <>
             {/* Back Button & Header */}
             <div className="space-y-4 animate-in slide-in-from-top duration-500">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-2">
                 {/*// @ts-expect-error shutup */}
                 <Link to={-1}>
                   <Button

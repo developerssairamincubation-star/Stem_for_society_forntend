@@ -108,6 +108,11 @@ function flushPending(): void {
 
 type Bag = Record<string, unknown>;
 
+/** Drop the query string and fragment from a URL or path. */
+function stripUrl(url: string): string {
+  return url.split(/[?#]/)[0];
+}
+
 /** Strip anything sensitive from an outgoing event, in place. */
 function scrub(event: Bag): void {
   const request = event.request as Bag | undefined;
@@ -122,9 +127,10 @@ function scrub(event: Bag): void {
       delete headers.cookie;
     }
 
-    // Query strings can carry returnTo paths, tokens and email addresses.
+    // Query strings and fragments can carry returnTo paths, OAuth codes or
+    // tokens and email addresses.
     if (typeof request.url === "string") {
-      request.url = request.url.split("?")[0];
+      request.url = stripUrl(request.url);
     }
     delete request.query_string;
   }
@@ -229,10 +235,19 @@ export function initObservability(): void {
         beforeBreadcrumb: (breadcrumb) => {
           // Console breadcrumbs frequently contain full response payloads.
           if (breadcrumb.category === "console") return null;
-          if (typeof breadcrumb.data?.url === "string") {
-            breadcrumb.data.url = breadcrumb.data.url.split("?")[0];
+          // Navigation crumbs carry from/to, fetch and xhr crumbs carry url.
+          for (const key of ["url", "from", "to"] as const) {
+            const value = breadcrumb.data?.[key];
+            if (typeof value === "string" && breadcrumb.data) {
+              breadcrumb.data[key] = stripUrl(value);
+            }
           }
           return breadcrumb;
+        },
+        // Performance traces carry the page URL too.
+        beforeSendTransaction: (event) => {
+          scrub(event as unknown as Bag);
+          return event;
         },
       });
 

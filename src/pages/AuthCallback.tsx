@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { api, queryClient } from "../lib/api";
-import { supabase } from "../lib/supabase";
+import { endSupabaseSession, supabase } from "../lib/supabase";
 import PhoneVerificationModal from "@/components1/PhoneVerificationModal";
 
 /**
@@ -40,6 +40,9 @@ const AuthCallback = () => {
   /** Stores the session this app issues, and sends the visitor on their way. */
   const completeSignIn = useCallback(
     (payload: GoogleAuthResponse) => {
+      // The Google session has done its job; this app's own token takes over.
+      // Keeping it would let the next person on this computer back in.
+      endSupabaseSession();
       queryClient.setQueryData(["auth"], payload.data);
       localStorage.setItem(
         "studentAuth",
@@ -81,28 +84,22 @@ const AuthCallback = () => {
           throw new Error(oauthError);
         }
 
-        if (code) {
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
-          if (error) throw error;
-        }
-
+        /**
+         * PKCE. The client redeems ?code= by itself while it starts up, and
+         * getSession() waits for that, so ask for the session first and only
+         * exchange the code if it is still unredeemed - redeeming it twice
+         * fails. There is deliberately no fallback that accepts tokens from the
+         * URL fragment: that let a crafted link sign a visitor into an
+         * attacker's account.
+         */
         const { data: sessionData, error: sessionError } =
           await supabase.auth.getSession();
         let session = sessionData.session;
 
-        // Implicit-flow fallback: the tokens arrive in the URL fragment.
-        if (!session && window.location.hash.includes("access_token")) {
-          const hashParams = new URLSearchParams(window.location.hash.slice(1));
-          const access_token = hashParams.get("access_token");
-          const refresh_token = hashParams.get("refresh_token");
-          if (access_token && refresh_token) {
-            const { data, error } = await supabase.auth.setSession({
-              access_token,
-              refresh_token,
-            });
-            if (error) throw error;
-            session = data.session ?? null;
-          }
+        if (!session && code) {
+          const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+          session = data.session ?? null;
         }
 
         if (sessionError || !session?.access_token) {
@@ -135,7 +132,8 @@ const AuthCallback = () => {
           throw error;
         }
       } catch (error: any) {
-        console.error("Google sign-in failed:", error);
+        // The status only: the full error carries request config and headers.
+        if (import.meta.env.DEV) console.error("Google sign-in failed:", error?.response?.status ?? error?.message);
         toastError(error, "Google sign-in failed");
         if (isMounted) navigate("/login", { replace: true });
       }
@@ -162,7 +160,7 @@ const AuthCallback = () => {
       setShowPhoneVerification(false);
       completeSignIn(response.data);
     } catch (error: any) {
-      console.error("Google sign-up failed:", error);
+      if (import.meta.env.DEV) console.error("Google sign-up failed:", error?.response?.status ?? error?.message);
       // Kept open so a duplicate mobile number can be corrected in place
       // instead of restarting the whole OAuth round trip.
       toastError(error, "Could not finish creating your account");

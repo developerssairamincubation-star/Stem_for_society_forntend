@@ -189,7 +189,7 @@ export default function AdminInquiryDetails() {
 
   if (error || !data?.data) {
     return (
-      <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
+      <div className="w-full max-w-7xl mx-auto p-3 sm:p-6 space-y-6">
         {backLink}
         <Errorbox
           message={error?.message ?? "This inquiry could not be found."}
@@ -406,10 +406,10 @@ export default function AdminInquiryDetails() {
         "Partner With Us registration";
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
+    <div className="w-full max-w-7xl mx-auto p-3 sm:p-6 space-y-6">
       {backLink}
 
-      <div className="bg-white rounded-xl shadow-sm p-6 md:p-8 space-y-8">
+      <div className="bg-white rounded-xl shadow-sm p-3 sm:p-6 md:p-8 space-y-8">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className="text-3xl font-bold text-gray-900 mb-1">{title}</h1>

@@ -88,7 +88,7 @@ export function Navbar() {
           <div className="flex items-center justify-start min-[1180px]:justify-end min-[1180px]:pr-3">
             <button
               type="button"
-              className={`icon-btn !border-transparent !bg-transparent min-[1180px]:hidden ${blue ? '!text-white' : ''}`}
+              className={`icon-btn !border-transparent !bg-transparent min-[1180px]:hidden ${blue ? '!text-white' : 'hover:!text-deep'}`}
               aria-expanded={open}
               aria-controls="mobile-menu"
               aria-label={open ? 'Close menu' : 'Open menu'}
@@ -143,7 +143,7 @@ export function Navbar() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className={`absolute inset-x-0 top-full mt-2 rounded-panel border p-3 shadow-overlay min-[1180px]:hidden ${blue ? 'on-dark border-white/15 bg-deep' : 'border-tint bg-white'}`}
+              className={`absolute inset-x-0 top-full mt-2 max-h-[calc(100svh-7rem)] overflow-y-auto overscroll-contain rounded-panel border p-3 shadow-overlay min-[1180px]:hidden ${blue ? 'on-dark border-white/15 bg-deep' : 'border-tint bg-white'}`}
             >
               <ul className="flex flex-col gap-1">
                 {[...navLeft, ...navRight].map((l) =>

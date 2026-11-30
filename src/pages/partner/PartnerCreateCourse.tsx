@@ -15,6 +15,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { Calendar, ChevronLeft, Link2, Plus, X } from "lucide-react";
 import { useState } from "react";
+import { useMediaQuery } from "@/sfs/hooks/useMediaQuery";
 import { FaLocationArrow } from "react-icons/fa";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -103,6 +104,8 @@ function useCreateCourse() {
 
 
 export default function PartnerCreateCourse() {
+  // Stack the three programme names on phones, where they were cut off.
+  const isPhone = useMediaQuery("(max-width: 639.98px)");
   const [formData, setFormData] = useState<PartnerCreateCourseForm>({
     title: "",
     description: "",
@@ -310,6 +313,7 @@ export default function PartnerCreateCourse() {
                   }}
                   size="md"
                   fullWidth
+                  orientation={isPhone ? "vertical" : "horizontal"}
                 />
               </div>
 

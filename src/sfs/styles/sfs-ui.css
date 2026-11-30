@@ -152,6 +152,19 @@
     border-color 0.2s ease,
     color 0.2s ease;
 }
+/* Below sm a long label wraps instead of forcing its column wider than the
+   card, where overflow-hidden cut the button off. One-line labels keep the
+   same 2.75rem height. */
+@media (max-width: 639.98px) {
+  :where(.sfs-ui) .btn {
+    white-space: normal;
+    height: auto;
+    min-height: 2.75rem;
+    padding-block: 0.5rem;
+    line-height: 1.25;
+    text-align: center;
+  }
+}
 :where(.sfs-ui) .btn:active {
   transform: translateY(1px);
 }
@@ -213,6 +226,12 @@
   font-size: 0.9375rem;
   transition: border-color 0.2s ease;
 }
+/* iOS Safari zooms the page when a field under 16px gets focus. */
+@media (max-width: 639.98px) {
+  :where(.sfs-ui) .field {
+    font-size: 1rem;
+  }
+}
 :where(.sfs-ui) .field::placeholder {
   color: color-mix(in oklab, var(--color-ink) 45%, transparent);
 }
@@ -240,10 +259,14 @@
     color 0.2s ease,
     border-color 0.2s ease;
 }
-:where(.sfs-ui) .icon-btn:hover {
-  background: var(--color-deep);
-  border-color: var(--color-deep);
-  color: var(--color-white);
+/* Hover only where a real pointer hovers: on touch screens :hover sticks after
+   a tap, which left the navbar's close icon white on a white bar. */
+@media (hover: hover) {
+  :where(.sfs-ui) .icon-btn:hover {
+    background: var(--color-deep);
+    border-color: var(--color-deep);
+    color: var(--color-white);
+  }
 } /* Logo marquee: no boxes, edges fade out, pauses on hover/focus, still for reduced motion. */
 :where(.sfs-ui) .marquee {
   overflow: hidden;

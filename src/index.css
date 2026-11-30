@@ -1100,3 +1100,12 @@ iframe {
 .ql-container.ql-snow {
 	border: 1px solid #ccc;
 }
+
+/* iOS Safari zooms the page when an input under 16px gets focus. Mantine
+   inputs default to 14px; on phones only, raise them to 16px. Desktop sizes
+   are unchanged. The class is attached in the Mantine theme (App.tsx). */
+@media (max-width: 639.98px) {
+	.sfs-mobile-input {
+		font-size: 16px !important;
+	}
+}

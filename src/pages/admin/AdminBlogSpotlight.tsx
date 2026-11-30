@@ -1,9 +1,10 @@
 import { Badge, Button, Text } from "@mantine/core";
+import { safeHref } from "@/lib/safeHref";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { ChevronLeft } from "lucide-react";
 import { useEffect } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import BlogContent from "../../components/BlogContent";
 import Errorbox from "../../components/Errorbox";
@@ -184,18 +185,19 @@ export default function AdminBlogSpotlight() {
                       {blog.blogAuthor.mobile}
                     </Text>
                   </div>
-                  {blog.blogAuthor.linkedin && (
+                  {safeHref(blog.blogAuthor.linkedin) && (
                     <div>
                       <Text size="xs" c="dimmed" className="uppercase tracking-wide">
                         LinkedIn
                       </Text>
-                      <Link
-                        to={blog.blogAuthor.linkedin}
+                      <a
+                        href={safeHref(blog.blogAuthor.linkedin)}
                         target="_blank"
+                        rel="noopener noreferrer"
                         className="text-blue-600 hover:underline text-sm"
                       >
                         View Profile
-                      </Link>
+                      </a>
                     </div>
                   )}
                   {blog.references && blog.references.length > 0 && (
@@ -204,16 +206,23 @@ export default function AdminBlogSpotlight() {
                         References
                       </Text>
                       <div className="space-y-1">
-                        {blog.references.map((ref, idx) => (
-                          <Link
-                            key={idx}
-                            to={ref}
-                            target="_blank"
-                            className="block text-blue-600 hover:underline text-xs break-all"
-                          >
-                            {ref}
-                          </Link>
-                        ))}
+                        {blog.references.map((ref, idx) =>
+                          safeHref(ref) ? (
+                            <a
+                              key={idx}
+                              href={safeHref(ref)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block text-blue-600 hover:underline text-xs break-all"
+                            >
+                              {ref}
+                            </a>
+                          ) : (
+                            <span key={idx} className="block text-xs break-all">
+                              {ref}
+                            </span>
+                          ),
+                        )}
                       </div>
                     </div>
                   )}

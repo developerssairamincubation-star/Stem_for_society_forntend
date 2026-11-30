@@ -91,7 +91,7 @@ export default function PartnerLayout() {
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed lg:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out flex-shrink-0",
+          "fixed lg:sticky lg:top-0 lg:h-screen inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out flex-shrink-0",
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
@@ -111,7 +111,8 @@ export default function PartnerLayout() {
             </Link>
             <Button
               variant="subtle"
-              size="xs"
+              size="md"
+              aria-label="Close menu"
               className="lg:hidden flex-shrink-0"
               onClick={() => setSidebarOpen(false)}
             >
@@ -202,7 +203,8 @@ export default function PartnerLayout() {
             <div className="flex items-center gap-3 min-w-0">
               <Button
                 variant="subtle"
-                size="sm"
+                size="md"
+                aria-label="Open menu"
                 className="lg:hidden flex-shrink-0"
                 onClick={() => setSidebarOpen(true)}
               >

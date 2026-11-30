@@ -43,7 +43,7 @@ export function RegisterSection({ type, onTypeChange, interest, onInterestChange
             />
           </div>
 
-          <div className="m-4 rounded-[2rem] bg-white p-6 shadow-overlay sm:m-6 sm:p-8 lg:m-8">
+          <div className="m-0 rounded-[2rem] bg-white p-4 shadow-overlay sm:m-6 sm:p-8 lg:m-8">
             <OrganisationForm type={type} onTypeChange={onTypeChange} interest={interest} onInterestChange={onInterestChange} />
           </div>
         </Reveal>

@@ -97,6 +97,25 @@
   font-size: 1.0625rem;
   line-height: 1.75;
   color: rgb(17 24 39 / 0.82);
+  /* A long URL or word must wrap, not widen the column: html/body hide
+     horizontal overflow, so anything wider was cut off with no way to scroll. */
+  overflow-wrap: anywhere;
+}
+/* Code blocks and tables scroll inside themselves instead of widening the page. */
+.sfs-skin .prose-sfs pre,
+.sfs-skin .prose-sfs table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.sfs-skin .prose-sfs pre {
+  overflow-wrap: normal;
+}
+.sfs-skin .prose-sfs img,
+.sfs-skin .prose-sfs iframe,
+.sfs-skin .prose-sfs video {
+  max-width: 100%;
+  height: auto;
 }
 .sfs-skin .prose-sfs h2 {
   margin-top: 2.5rem;

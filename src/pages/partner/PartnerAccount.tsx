@@ -244,7 +244,6 @@ export default function PartnerAccounts() {
             radius="md"
             type="submit"
             onClick={() => {
-              console.log("🚀 ~ PartnerAccounts ~ formData:", formData);
               if (!formData) {
                 return toast.error("Invalid data");
               }

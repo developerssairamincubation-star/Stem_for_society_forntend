@@ -97,8 +97,8 @@ export default function AdminPartners() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
-      <div className="bg-white rounded-xl shadow-sm p-6 space-y-6">
+    <div className="w-full max-w-7xl mx-auto p-3 sm:p-6 space-y-6">
+      <div className="bg-white rounded-xl shadow-sm p-3 sm:p-6 space-y-6">
         <div>
           <h1 className="text-3xl font-bold text-gray-900 mb-1">Partners</h1>
           <Text size="sm" c="dimmed" className="text-gray-500">
