@@ -97,7 +97,9 @@ const isRegistered = (t: StudentTraining) =>
 
 function useSessions() {
   return useQuery<Session[], AxiosError<GenericError>>({
-    queryKey: ["trainings"],
+    // Not ["trainings"]: Courses.tsx caches the same URL under that key as a
+    // month-grouped object, and sharing it would hand this page the wrong shape.
+    queryKey: ["trainings", "sessions"],
     queryFn: async () => {
       const raw = (
         await withDevPreview(() => api().get<GenericResponse<StudentTraining[]>>("/trainings"), "trainings")
