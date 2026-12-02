@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthField, AuthShell } from "@/sfs/components/auth/AuthShell";
 import { usePartner } from "../../lib/hooks";
+import { safeAreaReturnTo } from "../../lib/session";
 
 type PartnerSignInForm = {
   email: string;
@@ -13,8 +14,13 @@ export default function PartnerSignIn() {
   const { user } = usePartner();
   const navigate = useNavigate();
   const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  // After a session ends, ?returnTo= brings the partner back to the same page.
   const from =
-    (location.state as { from?: string } | null)?.from || "/partner";
+    (location.state as { from?: string } | null)?.from ||
+    safeAreaReturnTo(params.get("returnTo"), "/partner") ||
+    "/partner";
+  const sessionEnded = params.get("reason") === "expired";
 
   const [formData, setFormData] = useState<PartnerSignInForm>({
     email: "",
@@ -46,7 +52,11 @@ export default function PartnerSignIn() {
     <AuthShell
       scene="partner"
       title="Partner login"
-      description="Enter your credentials to access your dashboard"
+      description={
+        sessionEnded
+          ? "Your session ended. Sign in again to carry on where you left off."
+          : "Enter your credentials to access your dashboard"
+      }
       brandTitle="Innovate, Incubate and Impact"
       brandText="Partner with us to transform education."
       footer={

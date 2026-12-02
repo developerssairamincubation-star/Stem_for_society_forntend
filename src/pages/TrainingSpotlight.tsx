@@ -252,6 +252,7 @@ function TrainingSpotlight() {
   return (
     <PageFrame tone="surface">
       <PageHero
+        background={event.coverImg}
         kicker={
           <Link to={"/courses"} className="nudge inline-flex items-center gap-2 text-white/80 underline decoration-white/30 underline-offset-4 hover:text-white">
             <CaretLeft size={16} aria-hidden="true" />

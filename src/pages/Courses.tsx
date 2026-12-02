@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { GenericError, GenericResponse } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { PageFrame, PageHero } from "@/sfs/components/page/PageFrame";
+import { headerImages } from "@/sfs/data/headerImages";
 import { PageLoading } from "@/sfs/components/page/PageStatus";
 import Errorbox from "@/components/Errorbox";
 import { Reveal } from "@/sfs/components/ui/Reveal";
@@ -181,7 +182,7 @@ const Courses = () => {
 
   return (
     <PageFrame tone="surface">
-      <PageHero title="My Courses" description="Your enrolled training programs and courses" />
+      <PageHero background={headerImages.myCourses} title="My Courses" description="Your enrolled training programs and courses" />
 
       <section className="section" aria-label="Your courses">
         <div className="container-x">

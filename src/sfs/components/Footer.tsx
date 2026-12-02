@@ -1,6 +1,5 @@
-import { Check, InstagramLogo, LinkedinLogo, XLogo, YoutubeLogo } from '@phosphor-icons/react'
-import { useState, type FormEvent } from 'react'
-import { community, links, newsletterEndpoint, social } from '../config'
+import { InstagramLogo, LinkedinLogo, XLogo, YoutubeLogo } from '@phosphor-icons/react'
+import { community, links, social } from '../config'
 import { contact, navLeft, navRight } from '../data/content'
 import { CAMPUS_AMBASSADOR_PATH, COMMUNITY_PATH, isHomePath, sectionHref } from '../lib/route'
 import { SmartLink } from './ui/SmartLink'
@@ -30,7 +29,7 @@ const important = [
   { label: 'Partner With Us', href: links.partner },
   { label: 'Login', href: links.login },
   { label: 'Partner Login', href: links.partnerLogin },
-  { label: 'Admin Login', href: links.adminLogin },
+  // No Admin Login here: the footer is public. Admins sign in at /admin/signin.
   { label: 'Join WhatsApp Community', href: community.whatsappUrl },
   { label: 'Contact Us', href: `mailto:${contact.email}` },
 ]
@@ -45,70 +44,11 @@ const heading = 't-label mb-4 uppercase tracking-wide !text-white'
 // py-2 gives each link a tap target of about 40px; the list gap shrinks to match.
 const link = 't-body inline-block py-2 text-white/80 transition-colors duration-200 hover:text-white'
 
-function Newsletter() {
-  const [status, setStatus] = useState<'idle' | 'sending' | 'done' | 'error'>('idle')
-
-  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const form = e.currentTarget
-    const email = String(new FormData(form).get('email') ?? '').trim()
-    if (!email) return
-    if (!newsletterEndpoint) {
-      // Same behaviour as the platform's previous footer: hand the request to the visitor's mail client.
-      window.location.href = `mailto:${contact.email}?subject=Newsletter%20subscription&body=${encodeURIComponent(`Please subscribe ${email} to updates.`)}`
-      setStatus('done')
-      form.reset()
-      return
-    }
-    setStatus('sending')
-    try {
-      const res = await fetch(newsletterEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      })
-      if (!res.ok) throw new Error(String(res.status))
-      setStatus('done')
-      form.reset()
-    } catch {
-      setStatus('error')
-    }
-  }
-
-  return (
-    <form onSubmit={onSubmit} aria-describedby="newsletter-status" className="flex flex-col gap-3">
-      <label htmlFor="newsletter-email" className="sr-only">
-        Email address
-      </label>
-      <input
-        id="newsletter-email"
-        name="email"
-        type="email"
-        required
-        autoComplete="email"
-        placeholder="Your email address"
-        className="field border-white/30 bg-white/10 text-white placeholder:text-white/60 focus:border-white"
-      />
-      <button type="submit" disabled={status === 'sending'} className="btn btn-inverse">
-        Subscribe
-      </button>
-      <p id="newsletter-status" role="status" className="t-small min-h-6">
-        {status === 'done' && (
-          <span className="inline-flex items-center gap-1.5 text-white">
-            <Check size={16} aria-hidden="true" /> Thanks, you are on the list.
-          </span>
-        )}
-        {status === 'error' && <span className="text-white">Something went wrong. Please try again.</span>}
-      </p>
-    </form>
-  )
-}
-
 export function Footer() {
   return (
     <footer id="footer" className="on-dark bg-deep text-white">
       <div className="container-x pt-16 pb-8">
-        <div id="resources" className="grid scroll-mt-24 gap-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr] lg:gap-10">
+        <div id="resources" className="grid scroll-mt-24 gap-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr] lg:gap-10">
           {/* Brand */}
           <div>
             <SmartLink href={isHomePath() ? '#home' : '/'} aria-label="STEM for Society, back to top" className="inline-block rounded-full">
@@ -156,13 +96,6 @@ export function Footer() {
               ))}
             </ul>
           </nav>
-
-          {/* Subscribe */}
-          <div id="stay-updated" className="scroll-mt-24">
-            <h2 className={heading}>Subscribe</h2>
-            <p className="t-body mb-4 text-white/80">Get updates on new programs and workshops.</p>
-            <Newsletter />
-          </div>
         </div>
 
         <div className="mt-12 flex flex-col gap-4 border-t border-white/25 pt-6 sm:flex-row sm:items-center sm:justify-between">

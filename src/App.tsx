@@ -55,12 +55,8 @@ const Training = lazyWithRetry(() => import("./pages/Training"));
 const TrainingSpotlight = lazyWithRetry(() => import("./pages/TrainingSpotlight"));
 const CampusAmbassadorDash = lazyWithRetry(() => import("./pages/CampusAmbassadorDash"));
 const CampusAmbassadorBooking = lazyWithRetry(() => import("./pages/CampusAmbassadorBooking"));
-const PartnerRole = lazyWithRetry(() => import("./pages/PartnerRole"));
-const CampusAmbassadorSignup = lazyWithRetry(() => import("./pages/CampusAmbassadorSignup"));
-const InstitutionPortal = lazyWithRetry(() => import("./pages/PartnerInstitutionPortal"));
 const Institutions = lazyWithRetry(() => import("./pages/Institutions"));
 const PartnerCollaboration = lazyWithRetry(() => import("./pages/PartnerCollaboration"));
-const InstitutionLogin = lazyWithRetry(() => import("./pages/InstitutionLogin"));
 const Courses = lazyWithRetry(() => import("./pages/Courses"));
 const CourseDetail = lazyWithRetry(() => import("./pages/CourseDetail"));
 const Community = lazyWithRetry(() => import("./pages/Community"));
@@ -248,16 +244,20 @@ function App() {
                 <Route path="/privacy-policy" element={<PrivacyPolicy />} />
                 <Route path="/refund-policy" element={<RefundPolicy />} />
                 <Route path="/terms-condition" element={<TermsConditions />} />
-                <Route path="/partner-role" element={<PartnerRole />} />
+                {/* Old partner and campus-ambassador sign-in pages. They duplicated
+                    /partner/signin and /partner/signup, linked to pages that do
+                    not exist (/terms, /privacy), and the campus-ambassador form
+                    never signed anyone in. Old bookmarks land on the real pages. */}
+                <Route path="/partner-role" element={<Navigate to="/partner/signup" replace />} />
                 <Route
                   path="/campus-ambassador-signup"
-                  element={<CampusAmbassadorSignup />}
+                  element={<Navigate to="/ca-program" replace />}
                 />
                 <Route
                   path="/partner-institution-signup"
-                  element={<InstitutionPortal />}
+                  element={<Navigate to="/partner/signup" replace />}
                 />
-                <Route path="/partner-signin" element={<InstitutionLogin />} />
+                <Route path="/partner-signin" element={<Navigate to="/partner/signin" replace />} />
                 <Route path="/courses" element={<Courses />} />
                 <Route path="/course-detail/:id" element={<CourseDetail />} />
                 {/* Old Our Academy pages: now Upcoming Training & Events, filtered by programme. */}

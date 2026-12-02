@@ -1,11 +1,12 @@
 import React from "react";
 import { Reveal } from "@/sfs/components/ui/Reveal";
 import { PageFrame, PageHero } from "@/sfs/components/page/PageFrame";
+import { headerImages } from "@/sfs/data/headerImages";
 
 const TermsConditions: React.FC = () => {
   return (
     <PageFrame>
-      <PageHero title="Terms & Conditions" description="STEM for Society | Effective Date: January 2026" />
+      <PageHero background={headerImages.policy} title="Terms & Conditions" description="STEM for Society | Effective Date: January 2026" />
 
       <section className="section" aria-label="Terms & Conditions">
         <div className="container-x">

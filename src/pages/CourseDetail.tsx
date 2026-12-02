@@ -383,6 +383,7 @@ function RatingAndFeedback({
   return (
     <PageFrame tone="surface">
       <PageHero
+        background={training.coverImg}
         kicker={
           <button type="button" onClick={() => navigate(-1)} className="nudge inline-flex items-center gap-2 text-white/80 underline decoration-white/30 underline-offset-4 hover:text-white">
             <ArrowLeft size={16} aria-hidden="true" />

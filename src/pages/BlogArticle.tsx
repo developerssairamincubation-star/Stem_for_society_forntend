@@ -16,6 +16,7 @@ import {
 import { ArrowLeft, Upload, Warning } from "@phosphor-icons/react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { PageFrame, PageHero } from "@/sfs/components/page/PageFrame";
+import { headerImages } from "@/sfs/data/headerImages";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { toast } from "react-toastify";
@@ -710,6 +711,7 @@ const BlogCreateContent = () => {
   return (
     <PageFrame tone="surface">
       <PageHero
+        background={headerImages.blog}
         kicker={
           <Link to="/" className="nudge inline-flex items-center gap-2 text-white/80 underline decoration-white/30 underline-offset-4 hover:text-white">
             <ArrowLeft size={16} aria-hidden="true" />

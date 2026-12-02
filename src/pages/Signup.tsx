@@ -8,7 +8,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { toast } from "react-toastify";
-import { api, queryClient, clearAuthStorage } from "../lib/api";
+import { api, queryClient, clearRoleSession } from "../lib/api";
 import { GenericError, GenericResponse } from "../lib/types";
 import { signInWithGoogle } from "../lib/supabaseAuth";
 import { AuthDivider, AuthField, AuthShell, GoogleMark } from "@/sfs/components/auth/AuthShell";
@@ -108,7 +108,7 @@ const Signup = () => {
     // Start the new registration from a clean session, without discarding
     // unrelated keys other parts of the site own.
     queryClient.clear();
-    clearAuthStorage();
+    clearRoleSession("auth");
 
     signUpMutation.mutate(formData);
   };

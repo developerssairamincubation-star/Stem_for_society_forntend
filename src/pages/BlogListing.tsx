@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { PageFrame, PageHero } from "@/sfs/components/page/PageFrame";
+import { headerImages } from "@/sfs/data/headerImages";
 import { Reveal } from "@/sfs/components/ui/Reveal";
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -65,6 +66,8 @@ const BlogListing: React.FC = () => {
   return (
     <PageFrame tone="surface">
       <PageHero
+        compact
+        background={headerImages.blog}
         title="Scientific Communication"
         description={
           <>
@@ -72,10 +75,17 @@ const BlogListing: React.FC = () => {
               Stem for Society invites scientists, postdocs, PhD, master’s and bachelor students and researchers to write about their publications
               or scientific findings for the general public. Sharing what you learn builds community and starts conversations about your research.
             </p>
-            <p className="mt-4">
-              Make your research matter to everyone. Each month, the best scientific communication and outstanding contributions receive prizes
-              and certificates of appreciation.
-            </p>
+            {/* Folded away so the header stays short and the articles start on the first screen. */}
+            <details className="group mt-3">
+              <summary className="t-small inline-flex cursor-pointer list-none items-center gap-1.5 font-medium text-white underline decoration-white/40 underline-offset-4 hover:decoration-white [&::-webkit-details-marker]:hidden">
+                <span className="group-open:hidden">Read more</span>
+                <span className="hidden group-open:inline">Show less</span>
+              </summary>
+              <p className="mt-3">
+                Make your research matter to everyone. Each month, the best scientific communication and outstanding contributions receive prizes
+                and certificates of appreciation.
+              </p>
+            </details>
           </>
         }
       />

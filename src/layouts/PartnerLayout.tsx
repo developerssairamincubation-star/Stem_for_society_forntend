@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import logo from "../assets/logo.webp";
 import { usePartner } from "../lib/hooks";
+import { useDailySignOut } from "../lib/useDailySignOut";
 import { cn } from "../lib/utils";
 import { Suspense } from "react";
 
@@ -53,7 +54,7 @@ export default function PartnerLayout() {
     if (!isLoading && !user && !isAuthRoute) {
       navigate("/partner/signin", {
         replace: true,
-        state: { from: location.pathname },
+        state: { from: location.pathname + location.search },
       });
       return;
     }
@@ -63,7 +64,10 @@ export default function PartnerLayout() {
       navigate("/partner");
       return;
     }
-  }, [user, isLoading, isAuthRoute, navigate, location.pathname]);
+  }, [user, isLoading, isAuthRoute, navigate, location.pathname, location.search]);
+
+  // Stays signed in through the day; signs out after midnight once idle.
+  useDailySignOut("partner", Boolean(user) && !isAuthRoute, signOut);
 
   const handleLogout = () => {
     signOut();

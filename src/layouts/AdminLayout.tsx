@@ -18,6 +18,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import logo from "../assets/logo.webp";
 import { useAdmin } from "../lib/hooks";
+import { useDailySignOut } from "../lib/useDailySignOut";
 import { cn } from "../lib/utils";
 import { useEffect } from "react";
 import { Suspense } from "react";
@@ -75,10 +76,13 @@ export default function AdminLayout() {
     if (!isLoading && !user) {
       navigate("/admin/signin", {
         replace: true,
-        state: { from: location.pathname },
+        state: { from: location.pathname + location.search },
       });
     }
-  }, [user, isLoading, navigate, location.pathname]);
+  }, [user, isLoading, navigate, location.pathname, location.search]);
+
+  // Stays signed in through the day; signs out after midnight once idle.
+  useDailySignOut("admin", Boolean(user), signOut);
 
   // An inquiry's detail page (/admin/inquiries/:id) belongs to the list it
   // was opened from (Institutions, or Partners for a Partner With Us

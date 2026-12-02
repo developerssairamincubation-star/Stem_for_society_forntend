@@ -3,7 +3,12 @@ import { AxiosError } from "axios";
 import { useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL } from "../Constants";
-import { api, clearAuthStorage } from "./api";
+import { api, clearRoleSession } from "./api";
+import {
+  recordActivity,
+  stampSession,
+  storedSessionHasLapsed,
+} from "./session";
 import { BlogStepperContext } from "./context";
 import {
   GenericError,
@@ -104,9 +109,10 @@ export function useUser({ extraOnSuccess = () => null }: UseUserArgs = {}) {
     // CLEAR ALL CACHED DATA
     queryClient.clear();
     queryClient.setQueryData(["auth"], null);
-    // Removes every role's stored session and the Google (Supabase) one, which
-    // otherwise signed the next person on a shared computer back in.
-    clearAuthStorage();
+    // Removes the student session and the Google (Supabase) one, which
+    // otherwise signed the next person on a shared computer back in. The
+    // admin and partner dashboards keep their own sign-ins.
+    clearRoleSession("auth");
 
     navigate("/login");
   };
@@ -144,9 +150,14 @@ export function usePartner({ extraOnSuccess = () => null }: UseUserArgs = {}) {
         if (storedAuth) {
           try {
             authObject = JSON.parse(storedAuth);
-            // Check if stored data has expired (7 days)
-            if (authObject.timestamp && Date.now() - authObject.timestamp > 7 * 24 * 60 * 60 * 1000) {
-              localStorage.removeItem("partnerAuth");
+            // Check if stored data has expired (7 days), or if the session
+            // is from an earlier day and was left idle (see lib/session.ts).
+            if (
+              (authObject.timestamp &&
+                Date.now() - authObject.timestamp > 7 * 24 * 60 * 60 * 1000) ||
+              storedSessionHasLapsed("partner", authObject)
+            ) {
+              clearRoleSession("partnerAuth");
               authObject = null;
             }
             // Validate the stored data before using it
@@ -188,13 +199,12 @@ export function usePartner({ extraOnSuccess = () => null }: UseUserArgs = {}) {
       return response.data;
     },
     onSuccess: ({ data }) => {
+      // Nothing cached for a previous partner may show to this one.
+      queryClient.clear();
       queryClient.setQueryData(["partnerAuth"], data);
-      // Persist to localStorage with timestamp for expiry management
-      const authData = {
-        ...data,
-        timestamp: Date.now()
-      };
-      localStorage.setItem("partnerAuth", JSON.stringify(authData));
+      // Persist with the time and day it started, for the daily sign-out.
+      localStorage.setItem("partnerAuth", JSON.stringify(stampSession(data)));
+      recordActivity("partner");
       extraOnSuccess();
     },
     onError: (errors) => {
@@ -217,7 +227,7 @@ export function usePartner({ extraOnSuccess = () => null }: UseUserArgs = {}) {
       // details, payouts) must not outlive the session in this tab.
       queryClient.clear();
       queryClient.setQueryData(["partnerAuth"], null);
-      localStorage.removeItem("partnerAuth");
+      clearRoleSession("partnerAuth");
     },
   };
 }
@@ -244,9 +254,14 @@ export function useAdmin({ extraOnSuccess = () => null }: UseUserArgs = {}) {
         if (storedAuth) {
           try {
             authObject = JSON.parse(storedAuth);
-            // Check if stored data has expired (7 days)
-            if (authObject.timestamp && Date.now() - authObject.timestamp > 7 * 24 * 60 * 60 * 1000) {
-              localStorage.removeItem("adminAuth");
+            // Check if stored data has expired (7 days), or if the session
+            // is from an earlier day and was left idle (see lib/session.ts).
+            if (
+              (authObject.timestamp &&
+                Date.now() - authObject.timestamp > 7 * 24 * 60 * 60 * 1000) ||
+              storedSessionHasLapsed("admin", authObject)
+            ) {
+              clearRoleSession("adminAuth");
               authObject = null;
             }
             // Validate the stored data before using it
@@ -286,13 +301,11 @@ export function useAdmin({ extraOnSuccess = () => null }: UseUserArgs = {}) {
       return response.data;
     },
     onSuccess: ({ data }) => {
+      queryClient.clear();
       queryClient.setQueryData(["adminAuth"], data);
-      // Persist to localStorage with timestamp for expiry management
-      const authData = {
-        ...data,
-        timestamp: Date.now()
-      };
-      localStorage.setItem("adminAuth", JSON.stringify(authData));
+      // Persist with the time and day it started, for the daily sign-out.
+      localStorage.setItem("adminAuth", JSON.stringify(stampSession(data)));
+      recordActivity("admin");
       extraOnSuccess();
     },
     onError: (error) => {
@@ -314,7 +327,7 @@ export function useAdmin({ extraOnSuccess = () => null }: UseUserArgs = {}) {
       // Admin caches hold student and enquiry personal data; drop it all.
       queryClient.clear();
       queryClient.setQueryData(["adminAuth"], null);
-      localStorage.removeItem("adminAuth");
+      clearRoleSession("adminAuth");
     },
   };
 }

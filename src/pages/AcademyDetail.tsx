@@ -501,6 +501,7 @@ const AcademyDetail = () => {
   return (
     <PageFrame tone="surface">
       <PageHero
+        background={course.coverImg}
         title={course.title}
         description={
           <>

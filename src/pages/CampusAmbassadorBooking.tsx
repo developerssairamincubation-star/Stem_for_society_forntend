@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { PhoneInput } from "@/components1/ui/phone-input";
 import { PageFrame, PageHero } from '@/sfs/components/page/PageFrame';
+import { headerImages } from '@/sfs/data/headerImages';
 import { Input } from '@/components1/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components1/ui/select';
 import { ArrowLeft, Warning, CheckCircle, Check } from '@phosphor-icons/react';
@@ -31,6 +32,15 @@ type CaForm = {
   dob: Date | null;
   linkedin: string;
 };
+
+/** yyyy-mm-dd for the date `yearsAgo` years before today, plus `plusDays` days. */
+function dobLimit(yearsAgo: number, plusDays = 0): string {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - yearsAgo);
+  d.setDate(d.getDate() + plusDays);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
 // Frontend form data type (includes UI-only fields not sent to backend)
 interface FormData {
@@ -317,13 +327,27 @@ const CampusAmbassadorBooking = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Input
-          type="date"
-          placeholder="Date of Birth *"
-          value={formData.dateOfBirth}
-          onChange={(e) => handleInputChange('dateOfBirth', e.target.value)}
-          required
-        />
+        {/* A date input ignores its placeholder and shows only "dd/mm/yyyy",
+            so nothing said it was the date of birth. Label it, give the
+            format, and limit the calendar to the accepted ages (16 to 50). */}
+        <div className="grid gap-1.5">
+          <label htmlFor="ca-dob" className="text-sm font-medium text-ink">
+            Date of Birth * <span className="font-normal text-ink/60">(DD/MM/YYYY)</span>
+          </label>
+          <Input
+            id="ca-dob"
+            type="date"
+            aria-describedby="ca-dob-hint"
+            min={dobLimit(51, 1)}
+            max={dobLimit(16)}
+            value={formData.dateOfBirth}
+            onChange={(e) => handleInputChange('dateOfBirth', e.target.value)}
+            required
+          />
+          <p id="ca-dob-hint" className="text-xs text-ink/60">
+            Pick from the calendar or type day, month, then year. You must be 16 to 50 years old.
+          </p>
+        </div>
 
         <Select onValueChange={(value) => handleInputChange('currentYear', value)}>
           <SelectTrigger className="h-11 rounded-control border-tint bg-white text-ink/70">
@@ -511,7 +535,7 @@ const CampusAmbassadorBooking = () => {
           </div>
           <div className="flex justify-between">
             <span className="text-ink/75">Date of Birth:</span>
-            <span className="font-medium">{formData.dob ? formData.dob.toLocaleDateString() : 'Not provided'}</span>
+            <span className="font-medium">{formData.dob ? formData.dob.toLocaleDateString('en-GB') : 'Not provided'}</span>
           </div>
         </div>
       </div>
@@ -521,6 +545,7 @@ const CampusAmbassadorBooking = () => {
   return (
     <PageFrame tone="surface">
       <PageHero
+        background={headerImages.campusAmbassador}
         kicker={
           <Link to="/campus-ambassador" className="nudge inline-flex items-center gap-2 text-white/80 underline decoration-white/30 underline-offset-4 hover:text-white">
             <ArrowLeft size={16} aria-hidden="true" />

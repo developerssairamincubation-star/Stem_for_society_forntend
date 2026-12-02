@@ -67,6 +67,7 @@ function BlogSpotlight() {
   return (
     <PageFrame>
       <PageHero
+        background={blog.coverImage}
         kicker={
           // @ts-expect-error back navigation, as before
           <Link to={-1} className="nudge inline-flex items-center gap-2 text-white/80 underline decoration-white/30 underline-offset-4 hover:text-white">

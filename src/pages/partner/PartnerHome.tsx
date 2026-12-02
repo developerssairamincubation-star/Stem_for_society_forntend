@@ -95,11 +95,13 @@ export default function PartnerHome() {
       description: "Enrolled students",
     },
     {
-      label: "Active Courses",
+      // Counts every course this partner created, pending and rejected included
+      // (partnerMisc getHomeStatistics), so "Active" overstated it.
+      label: "Total Courses",
       value: data?.trainingsCount || 0,
       icon: BookOpen,
       color: "purple",
-      description: "Published trainings",
+      description: "All courses you have created",
     },
   ];
 

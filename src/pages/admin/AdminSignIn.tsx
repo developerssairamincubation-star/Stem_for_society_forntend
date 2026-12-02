@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthField, AuthShell } from "@/sfs/components/auth/AuthShell";
 import { useAdmin } from "../../lib/hooks";
+import { safeAreaReturnTo } from "../../lib/session";
 
 type AdminSignInForm = {
   email: string;
@@ -14,8 +15,13 @@ export default function AdminSignIn() {
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  // After a session ends, ?returnTo= brings the admin back to the same page.
   const from =
-    (location.state as { from?: string } | null)?.from || "/admin";
+    (location.state as { from?: string } | null)?.from ||
+    safeAreaReturnTo(params.get("returnTo"), "/admin") ||
+    "/admin";
+  const sessionEnded = params.get("reason") === "expired";
 
   const [formData, setFormData] = useState<AdminSignInForm>({
     email: "",
@@ -49,7 +55,11 @@ export default function AdminSignIn() {
     <AuthShell
       scene="admin"
       title="Admin login"
-      description="Enter your credentials to access the admin panel."
+      description={
+        sessionEnded
+          ? "Your session ended. Sign in again to carry on where you left off."
+          : "Enter your credentials to access the admin panel."
+      }
       brandTitle="Innovate, Incubate and Impact"
       brandText="STEM for Society administration."
     >

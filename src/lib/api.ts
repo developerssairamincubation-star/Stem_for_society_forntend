@@ -67,14 +67,22 @@ export const queryClient = new QueryClient({
   }),
 });
 
-export function clearAuthStorage() {
-  for (const key of AUTH_STORAGE_KEYS) {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      /* storage may be unavailable; nothing else to do */
-    }
+/** Where each role signs in again after its session ends. */
+const SIGN_IN_PATH_FOR_QUERY_KEY: Record<string, string> = {
+  auth: "/login",
+  partnerAuth: "/partner/signin",
+  adminAuth: "/admin/signin",
+};
+
+function removeStoredKey(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* storage may be unavailable; nothing else to do */
   }
+}
+
+function endGoogleSession() {
   // A leftover Google session would sign the next person straight back in.
   // Loaded on demand so the Supabase SDK stays out of the first page load.
   void import("./supabase")
@@ -82,6 +90,30 @@ export function clearAuthStorage() {
     .catch(() => {
       /* chunk failed to load; nothing else to do */
     });
+}
+
+/**
+ * End one role's session in this browser and leave the others alone.
+ *
+ * Signing in or out as a student used to wipe the admin and partner sessions
+ * too, so anyone who checked the public site as a student had to sign in to
+ * the dashboard again.
+ */
+export function clearRoleSession(queryKeyName: string) {
+  const storageKey = STORAGE_KEY_FOR_QUERY_KEY[queryKeyName];
+  if (storageKey) removeStoredKey(storageKey);
+  if (queryKeyName === "partnerAuth") removeStoredKey("partnerLastActive");
+  if (queryKeyName === "adminAuth") removeStoredKey("adminLastActive");
+  // Only students sign in with Google.
+  if (queryKeyName === "auth") endGoogleSession();
+}
+
+/** Every role at once: for a full "sign out of this computer". */
+export function clearAuthStorage() {
+  for (const key of AUTH_STORAGE_KEYS) removeStoredKey(key);
+  removeStoredKey("partnerLastActive");
+  removeStoredKey("adminLastActive");
+  endGoogleSession();
 }
 
 const api = (queryKeyName: string = "auth") => {
@@ -144,18 +176,16 @@ const api = (queryKeyName: string = "auth") => {
 
       // A 401 from a sign-in endpoint means the submitted credentials were
       // rejected, not that an existing session lapsed. Treating it as expiry
-      // bounces the visitor off the very form they are using: /partner-signin
-      // does not match the onAuthScreen test below, so it would redirect to
-      // /login mid-attempt.
+      // bounces the visitor off the very form they are using.
       const isSignInRequest = /\/auth\/sign-in\/?$/.test(
         error?.config?.url ?? "",
       );
 
       if (appError.kind === "unauthorized" && !isSignInRequest) {
-        // Drop only our own session keys. `localStorage.clear()` also wiped
-        // unrelated app state (drafts, preferences) on every expiry.
+        // Drop only the session that was refused. Clearing every role meant an
+        // expired admin token also signed the partner and student out.
         queryClient.clear();
-        clearAuthStorage();
+        clearRoleSession(queryKeyName);
 
         // Redirecting while already on a sign-in screen produces a reload loop.
         const path = window.location.pathname;
@@ -165,7 +195,11 @@ const api = (queryKeyName: string = "auth") => {
           const returnTo = encodeURIComponent(
             `${path}${window.location.search}${window.location.hash}`,
           );
-          window.location.href = `/login?returnTo=${returnTo}`;
+          // Admins and partners go back to their own sign-in page. Everyone
+          // used to be sent to the student /login, which cannot sign them in.
+          const signInPath =
+            SIGN_IN_PATH_FOR_QUERY_KEY[queryKeyName] ?? "/login";
+          window.location.href = `${signInPath}?returnTo=${returnTo}&reason=expired`;
         }
       }
 

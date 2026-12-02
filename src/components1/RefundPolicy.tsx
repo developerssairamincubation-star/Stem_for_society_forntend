@@ -1,10 +1,11 @@
 import React from "react";
 import { Reveal } from "@/sfs/components/ui/Reveal";
 import { PageFrame, PageHero } from "@/sfs/components/page/PageFrame";
+import { headerImages } from "@/sfs/data/headerImages";
 const RefundPolicy: React.FC = () => {
   return (
     <PageFrame>
-      <PageHero title="Refund & Cancellation Policy" description="STEM for Society | Effective Date: January 2026" />
+      <PageHero background={headerImages.policy} title="Refund & Cancellation Policy" description="STEM for Society | Effective Date: January 2026" />
 
       <section className="section" aria-label="Refund & Cancellation Policy">
         <div className="container-x">

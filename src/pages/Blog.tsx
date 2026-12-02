@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, ArrowLeft, ShareNetwork, FileText, PenNib, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { PageFrame, PageHero } from '@/sfs/components/page/PageFrame';
+import { headerImages } from '@/sfs/data/headerImages';
 import { Reveal } from '@/sfs/components/ui/Reveal';
 import { Link } from 'react-router-dom';
 import { AxiosError } from "axios";
@@ -110,14 +111,24 @@ const Blog = () => {
     <>
       <p>
         Join us in making your research matter to everyone—let's empower society with knowledge and encourage curiosity about the world
-        around us! Every month for the best scientific communication and Outstanding contributions will be rewarded with prizes and
-        certificates of appreciation, recognizing your efforts to make science accessible and engaging for all.
+        around us!
       </p>
-      <p className="mt-4">
-        Stem for Society invites Scientist, Postdoc, PhD, masters, bachelor students and researchers to share their research journey by
-        writing blogs about their publication or scientific information aimed at the general public and society! By sharing insights and
-        engaging with readers, you can foster community connections and encourage meaningful discussions around your research.
-      </p>
+      {/* The rest of the introduction folds away so the header stays short and the articles start on the first screen. */}
+      <details className="group mt-3">
+        <summary className="t-small inline-flex cursor-pointer list-none items-center gap-1.5 font-medium text-white underline decoration-white/40 underline-offset-4 hover:decoration-white [&::-webkit-details-marker]:hidden">
+          <span className="group-open:hidden">Read more</span>
+          <span className="hidden group-open:inline">Show less</span>
+        </summary>
+        <p className="mt-3">
+          Every month for the best scientific communication and Outstanding contributions will be rewarded with prizes and certificates
+          of appreciation, recognizing your efforts to make science accessible and engaging for all.
+        </p>
+        <p className="mt-3">
+          Stem for Society invites Scientist, Postdoc, PhD, masters, bachelor students and researchers to share their research journey by
+          writing blogs about their publication or scientific information aimed at the general public and society! By sharing insights and
+          engaging with readers, you can foster community connections and encourage meaningful discussions around your research.
+        </p>
+      </details>
     </>
   );
 
@@ -150,7 +161,7 @@ const Blog = () => {
   if (isLoading) {
     return (
       <PageFrame tone="surface">
-        <PageHero title="Scientific Communication" kicker="Explore Blogs" />
+        <PageHero compact background={headerImages.blog} title="Scientific Communication" kicker="Explore Blogs" />
         <section className="section" aria-busy="true" aria-label="Loading articles">
           <div className="container-x grid gap-10">
             <div className="grid gap-3">
@@ -178,7 +189,7 @@ const Blog = () => {
 
   return (
     <PageFrame tone="surface">
-      <PageHero kicker={heroKicker} title="Scientific Communication" description={intro} />
+      <PageHero compact background={headerImages.blog} kicker={heroKicker} title="Scientific Communication" description={intro} />
 
       <section className="section" aria-label="Articles">
         <div className="container-x grid gap-10">

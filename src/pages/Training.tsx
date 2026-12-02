@@ -22,6 +22,7 @@ import { GenericError, GenericResponse } from "../lib/types";
 import { calculateDuration, formatDate } from "../lib/utils";
 import { programs } from "@/sfs/data/content";
 import { PageFrame, PageHero } from "@/sfs/components/page/PageFrame";
+import { headerImages } from "@/sfs/data/headerImages";
 import { PageLoading } from "@/sfs/components/page/PageStatus";
 import { Reveal } from "@/sfs/components/ui/Reveal";
 
@@ -206,6 +207,7 @@ const Training: React.FC = () => {
   return (
     <PageFrame tone="surface">
       <PageHero
+        background={programmeInfo?.image ?? headerImages.academy}
         kicker={programme ? "Our Academy" : undefined}
         title={filterByMe ? "My Training & Events" : (programme ?? "Upcoming Training & Events")}
         description={
