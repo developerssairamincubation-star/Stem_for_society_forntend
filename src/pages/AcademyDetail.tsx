@@ -1,13 +1,16 @@
+import type { RazorpayPaymentFailure } from "@/lib/types";
 import { clientSafeText } from "@/lib/errors";
 import { safeHref } from "@/lib/safeHref";
 import { useState, useCallback, useEffect } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { Input } from "@/components1/ui/input";
 import { PhoneInput } from "@/components1/ui/phone-input";
-import { CalendarBlank, Clock, CheckCircle, Users, BookOpen, Certificate, ArrowSquareOut, MapPin } from "@phosphor-icons/react";
-import { PageFrame, PageHero } from "@/sfs/components/page/PageFrame";
+import { ArrowLeft, CheckCircle, Certificate, ArrowSquareOut } from "@phosphor-icons/react";
+import { PageFrame } from "@/sfs/components/page/PageFrame";
+import { CourseDetailLayout, RegisterPanel } from "@/sfs/components/course/CourseDetailLayout";
+import { sessionStatus } from "@/lib/sessionTime";
+import { useNow } from "@/hooks/useNow";
 import { PageLoading } from "@/sfs/components/page/PageStatus";
-import { Reveal } from "@/sfs/components/ui/Reveal";
 import { toast } from "react-toastify";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { AxiosError } from "axios";
@@ -19,22 +22,17 @@ import {
 } from "@/lib/types";
 import {
   calculateDurationForEmail,
-  calculateDuration,
   formatDate,
   mutationErrorHandler,
   initializeRazorpay,
 } from "@/lib/utils";
 import Errorbox from "@/components/Errorbox";
-import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
 import { useUser } from "@/lib/hooks";
 import EnrolmentConfirmDialog from "@/components1/EnrolmentConfirmDialog";
 import { RZPY_KEYID } from "@/Constants";
 import { Rating, Textarea } from "@mantine/core";
 import { FaLinkedin } from "react-icons/fa";
-import { formatCourseLocation } from "@/lib/course";
 
-dayjs.extend(utc);
 
 // Student training data structure
 export type StudentTraining = {
@@ -212,29 +210,10 @@ const AcademyDetail = () => {
   );
   const loginUrl = `/login?returnTo=${returnTo}`;
 
-  // Get mode text
-  const getModeText = () => {
-    if (!course?.type) return "Hybrid";
-    return course.type.charAt(0) + course.type.slice(1).toLowerCase();
-  };
-
-  // Get formatted time range
-  const getTimeRange = () => {
-    // Never invent a schedule: this used to fall back to a hard-coded
-    // "10:00 AM - 12:00 PM", which showed buyers a time the course did not have.
-    if (!course?.startDate || !course?.endDate) return "Schedule to be announced";
-    const start = dayjs(course.startDate);
-    const end = dayjs(course.endDate);
-    // A course running across two days rendered as "06:30 PM - 06:30 PM", which
-    // reads as a mistake. When the range spans days, date-qualify both ends.
-    if (start.isSame(end, "day")) {
-      return `${start.format("hh:mm A")} - ${end.format("hh:mm A")}`;
-    }
-    return `${start.format("D MMM, hh:mm A")} - ${end.format("D MMM, hh:mm A")}`;
-  };
-
   // Check if user is enrolled
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** Ticks every minute, so the page turns to "In progress" when the session starts. */
+  const now = useNow();
 
   const isEnrolled = () => {
     if (!course) return false;
@@ -371,7 +350,7 @@ const AcademyDetail = () => {
       // @ts-expect-error Razorpay global
       const rzp = new Razorpay(options);
 
-      rzp.on("payment.failed", async (res: any) => {
+      rzp.on("payment.failed", async (res: RazorpayPaymentFailure) => {
         console.error("Payment Failure:", res);
         toast.error("Payment failed! Reason:\n" + clientSafeText(res.error.description), {
           autoClose: false,
@@ -459,11 +438,6 @@ const AcademyDetail = () => {
     );
   }
 
-  const dateText = `${formatDate(course.startDate)}${
-    course.endDate && formatDate(course.startDate) !== formatDate(course.endDate) ? ` to ${formatDate(course.endDate)}` : ""
-  }`;
-  const chip = "inline-flex items-center gap-2 rounded-full border border-white/25 px-3.5 py-1.5 text-white/90";
-  const panel = "card p-6 sm:p-7";
   const terms: { dot: string; items: [string, string][] } =
     course.type === "OFFLINE"
       ? {
@@ -498,215 +472,110 @@ const AcademyDetail = () => {
             ],
           };
 
+  const status = sessionStatus(course.startDate, course.endDate, now);
+
   return (
-    <PageFrame tone="surface">
-      <PageHero
-        background={course.coverImg}
-        title={course.title}
-        description={
-          <>
-            <p>{course.category || "Professional Program"}</p>
-            <ul className="t-small mt-5 flex flex-wrap gap-3" aria-label="Course details">
-              <li className={chip}>
-                <BookOpen size={18} aria-hidden="true" />
-                English
-              </li>
-              <li className={chip}>
-                <Certificate size={18} aria-hidden="true" />
-                {getModeText()}
-              </li>
-              <li className={chip}>
-                <Users size={18} aria-hidden="true" />
-                Live
-              </li>
-            </ul>
-          </>
-        }
-      />
+    <CourseDetailLayout
+      title={course.title}
+      summary={course.description}
+      category={course.category || "Professional Program"}
+      coverImg={course.coverImg}
+      topActions={
+        <button type="button" onClick={() => navigate(-1)} className="nudge inline-flex items-center gap-2 text-ink/70 underline decoration-ink/20 underline-offset-4 hover:text-deep">
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back
+        </button>
+      }
+      status={status}
+      startIso={course.startDate}
+      endIso={course.endDate}
+      mode={course.type}
+      location={course.location || undefined}
+      description={course.description}
+      instructor={{
+        name: `${course.instructor?.firstName ?? ""} ${course.instructor?.lastName ?? ""}`.trim(),
+        institution: course.instructor?.institutionName,
+      }}
+      whoIsItFor={whoIsItFor}
+      whatYouLearn={whatYouLearn}
+      terms={terms.items}
+      sidebar={
+        !isEnrolled() ? (
+          <RegisterPanel
+            cost={course.cost}
+            status={status}
+            mode={course.type}
+            onRegister={handleContinue}
+            pending={isPending}
+            startIso={course.startDate}
+          />
+        ) : (
+          <div className="grid gap-5">
+            {/* Already Enrolled Card */}
+            <div className="rounded-card bg-green-700 p-6 text-center text-white sm:p-7">
+              <CheckCircle size={52} weight="fill" className="mx-auto mb-3" aria-hidden="true" />
+              <h3 className="t-heading !text-white">You're Enrolled!</h3>
+              <p className="t-small mt-1 text-white/85">You have successfully registered for this course</p>
 
-      <section className="section" aria-label="Course information">
-        <div className="container-x grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
-          <div className="grid min-w-0 content-start gap-6">
-            {/* Session Overview */}
-            <Reveal className={panel}>
-              <h2 className="t-heading">Session Overview</h2>
-              <p className="t-body mt-4 text-ink/75">{course.description}</p>
-            </Reveal>
+              {course.enrolments?.length > 0 && (
+                <div className="t-small mt-5 rounded-control bg-white/10 p-4 text-left">
+                  <p>
+                    Enrolled on: <span className="font-medium">{formatDate(course.enrolments[0]?.createdAt)}</span>
+                  </p>
+                  {safeHref(course.link) && (
+                    <p className="mt-1">
+                      Course Link:{" "}
+                      <a href={safeHref(course.link)} target="_blank" rel="noopener noreferrer" className="font-medium underline">
+                        Access Course
+                      </a>
+                    </p>
+                  )}
+                </div>
+              )}
 
-            <div className="grid gap-6 md:grid-cols-2">
-              {/* Who is it for? */}
-              <Reveal className={panel}>
-                <h3 className="t-heading">Who is it for?</h3>
-                <ul className="mt-4 grid gap-3">
-                  {whoIsItFor.map((item: string, index: number) => (
-                    <li key={index} className="flex items-start gap-3">
-                      <CheckCircle size={22} weight="fill" className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-                      <span className="t-body">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Reveal>
-
-              {/* What You'll Learn */}
-              <Reveal delay={0.06} className={panel}>
-                <h3 className="t-heading">What You'll Learn?</h3>
-                <ul className="mt-4 grid gap-3">
-                  {whatYouLearn.map((item: string, index: number) => (
-                    <li key={index} className="flex items-start gap-3">
-                      <CheckCircle size={22} weight="fill" className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-                      <span className="t-body">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Reveal>
+              {safeHref(course.link) && (
+                <a href={safeHref(course.link)} target="_blank" rel="noopener noreferrer" className="btn btn-inverse mt-5 w-full !text-green-800">
+                  <ArrowSquareOut size={18} aria-hidden="true" />
+                  Access Course
+                </a>
+              )}
             </div>
 
-            {/* Terms & Conditions */}
-            <Reveal className={panel}>
-              <h3 className="t-heading">Terms & Conditions</h3>
-              <ul className="mt-5 grid gap-3">
-                {terms.items.map(([name, text]) => (
-                  <li key={name} className="flex items-start gap-3">
-                    <span aria-hidden="true" className={`mt-2 size-1.5 shrink-0 rounded-full bg-brand`} />
-                    <span className="t-body text-ink/75">
-                      <strong className="font-semibold text-ink">{name}</strong> {text}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="t-small mt-6 text-ink/60">
-                By continuing, you agree to share your info with STEM for Society & the course provider, as per data protection laws.
-              </p>
-            </Reveal>
-
-            {/* Program Details */}
-            <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {[
-                { Icon: BookOpen, label: "Duration", value: calculateDuration(course?.startDate, course?.endDate) },
-                { Icon: CalendarBlank, label: "Date", value: dateText },
-                { Icon: MapPin, label: "Location", value: formatCourseLocation(course.type, course.location) },
-                { Icon: Certificate, label: "Certification", value: "Industry Recognized" },
-              ].map(({ Icon, label, value }) => (
-                <div key={label} className="card p-5 text-center">
-                  <Icon size={30} className="mx-auto text-brand" aria-hidden="true" />
-                  <dt className="t-label mt-3">{label}</dt>
-                  <dd className="t-small mt-1 text-ink/70">{value}</dd>
+            {/* Certificate Section */}
+            {course.enrolments?.[0]?.certificate && (
+              <div className="card grid gap-4 border-green-600 p-6 text-center">
+                <Certificate size={44} className="mx-auto text-green-700" aria-hidden="true" />
+                <div>
+                  <h4 className="t-heading text-green-800">Congratulations!</h4>
+                  <p className="t-small mt-1 text-ink/70">You have successfully completed the training and earned a certificate!</p>
                 </div>
-              ))}
-            </dl>
-          </div>
-
-          {/* Right column: date, time, location and the enrolment panel */}
-          <div className="grid content-start gap-5 max-lg:order-first lg:sticky lg:top-28 lg:self-start">
-            <dl className="card grid gap-4 p-6">
-              <div className="flex items-start gap-3">
-                <CalendarBlank size={22} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-                <div className="min-w-0">
-                  <dt className="t-small text-ink/60">Date</dt>
-                  <dd className="t-body font-medium">{dateText}</dd>
+                <div className="grid gap-3">
+                  <Link target="_blank" to={course.enrolments[0].certificate} className="btn btn-primary">
+                    <Certificate size={18} aria-hidden="true" />
+                    Download Certificate
+                  </Link>
+                  <Link
+                    target="_blank"
+                    to={`https://www.linkedin.com/shareArticle?mini=true&url=${course.enrolments[0].certificate}&text=Hello connections! I have completed a course with STEM for society website and have earned a certificate on ${course.title}`}
+                    className="btn btn-secondary"
+                  >
+                    <FaLinkedin size={16} aria-hidden="true" />
+                    Share on LinkedIn
+                  </Link>
                 </div>
               </div>
-              <div className="flex items-start gap-3 border-t border-tint pt-4">
-                <Clock size={22} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-                <div className="min-w-0">
-                  <dt className="t-small text-ink/60">Time</dt>
-                  <dd className="t-body font-medium">{getTimeRange()}</dd>
-                </div>
-              </div>
-              <div className="flex items-start gap-3 border-t border-tint pt-4">
-                <MapPin size={22} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-                <div className="min-w-0">
-                  <dt className="t-small text-ink/60">Location</dt>
-                  <dd className="t-body font-medium">{formatCourseLocation(course.type, course.location)}</dd>
-                </div>
-              </div>
-            </dl>
+            )}
 
-            {!isEnrolled() ? (
-              <div className="on-dark rounded-card bg-deep p-6 text-center text-white sm:p-7">
-                <p className="t-heading !text-white">Interested in this course?</p>
-                <p className="t-display mt-2 !text-white">
-                  {Number(course.cost || 0) > 0 ? `₹${Number(course.cost || 0).toLocaleString()}` : "Free"}
-                </p>
-
-                {/* The personal-details form that used to sit here asked a
-                    signed-in visitor to retype the name, email and phone the
-                    account already holds, and none of it was ever sent - the
-                    enrolment endpoints read the session. The confirmation
-                    dialog shows those details instead. */}
-                <button type="button" onClick={handleContinue} disabled={isPending} className="btn btn-inverse mt-6 w-full">
-                  {isPending ? "Processing..." : "Enroll Now"}
-                </button>
-              </div>
-            ) : (
-              <div className="grid gap-5">
-                {/* Already Enrolled Card */}
-                <div className="rounded-card bg-green-700 p-6 text-center text-white sm:p-7">
-                  <CheckCircle size={52} weight="fill" className="mx-auto mb-3" aria-hidden="true" />
-                  <h3 className="t-heading !text-white">You're Enrolled!</h3>
-                  <p className="t-small mt-1 text-white/85">You have successfully registered for this course</p>
-
-                  {course.enrolments?.length > 0 && (
-                    <div className="t-small mt-5 rounded-control bg-white/10 p-4 text-left">
-                      <p>
-                        Enrolled on: <span className="font-medium">{formatDate(course.enrolments[0]?.createdAt)}</span>
-                      </p>
-                      {safeHref(course.link) && (
-                        <p className="mt-1">
-                          Course Link:{" "}
-                          <a href={safeHref(course.link)} target="_blank" rel="noopener noreferrer" className="font-medium underline">
-                            Access Course
-                          </a>
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {safeHref(course.link) && (
-                    <a href={safeHref(course.link)} target="_blank" rel="noopener noreferrer" className="btn btn-inverse mt-5 w-full !text-green-800">
-                      <ArrowSquareOut size={18} aria-hidden="true" />
-                      Access Course
-                    </a>
-                  )}
-                </div>
-
-                {/* Certificate Section */}
-                {course.enrolments?.[0]?.certificate && (
-                  <div className="card grid gap-4 border-green-600 p-6 text-center">
-                    <Certificate size={44} className="mx-auto text-green-700" aria-hidden="true" />
-                    <div>
-                      <h4 className="t-heading text-green-800">Congratulations!</h4>
-                      <p className="t-small mt-1 text-ink/70">You have successfully completed the training and earned a certificate!</p>
-                    </div>
-                    <div className="grid gap-3">
-                      <Link target="_blank" to={course.enrolments[0].certificate} className="btn btn-primary">
-                        <Certificate size={18} aria-hidden="true" />
-                        Download Certificate
-                      </Link>
-                      <Link
-                        target="_blank"
-                        to={`https://www.linkedin.com/shareArticle?mini=true&url=${course.enrolments[0].certificate}&text=Hello connections! I have completed a course with STEM for society website and have earned a certificate on ${course.title}`}
-                        className="btn btn-secondary"
-                      >
-                        <FaLinkedin size={16} aria-hidden="true" />
-                        Share on LinkedIn
-                      </Link>
-                    </div>
-                  </div>
-                )}
-
-                {/* Feedback Section */}
-                {course.displayFeedback && (
-                  <div className="card p-6">
-                    <RatingAndFeedback data={course} id={courseId!} disabled={course.ratings?.length > 0} />
-                  </div>
-                )}
+            {/* Feedback Section */}
+            {course.displayFeedback && (
+              <div className="card p-6">
+                <RatingAndFeedback data={course} id={courseId!} disabled={course.ratings?.length > 0} />
               </div>
             )}
           </div>
-        </div>
-      </section>
-
+        )
+      }
+    >
       <EnrolmentConfirmDialog
         opened={confirmOpen}
         onClose={() => setConfirmOpen(false)}
@@ -718,7 +587,7 @@ const AcademyDetail = () => {
         isProcessing={isPending}
         loginUrl={loginUrl}
       />
-    </PageFrame>
+    </CourseDetailLayout>
   );
 };
 

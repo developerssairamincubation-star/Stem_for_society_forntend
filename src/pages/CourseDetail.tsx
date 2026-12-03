@@ -1,18 +1,21 @@
+import type { RazorpayPaymentFailure } from "@/lib/types";
 import { clientSafeText } from "@/lib/errors";
 import { safeHref } from "@/lib/safeHref";
 import { useState, useCallback } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { ArrowLeft, CheckCircle, Certificate, ArrowSquareOut, CalendarBlank, MapPin, UserCircle } from "@phosphor-icons/react";
-import { PageFrame, PageHero } from "@/sfs/components/page/PageFrame";
+import { ArrowLeft, CheckCircle, Certificate, ArrowSquareOut } from "@phosphor-icons/react";
+import { PageFrame } from "@/sfs/components/page/PageFrame";
+import { CourseDetailLayout, RegisterPanel } from "@/sfs/components/course/CourseDetailLayout";
+import { courseTerms } from "@/sfs/components/course/courseTerms";
+import { sessionStatus } from "@/lib/sessionTime";
+import { useNow } from "@/hooks/useNow";
 import { PageLoading } from "@/sfs/components/page/PageStatus";
-import { Reveal } from "@/sfs/components/ui/Reveal";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { toast } from "react-toastify";
 import { api, queryClient } from "@/lib/api";
 import { GenericError, GenericResponse, RazorpayOrderOptions } from "@/lib/types";
 import {
-  calculateDuration,
   calculateDurationForEmail,
   formatDate,
   mutationErrorHandler,
@@ -99,6 +102,8 @@ const CourseDetails = () => {
   const { data: trainingData, isLoading, error } = useTraining(id);
   const { mutateAsync, isPending } = useEnroll(id);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** Ticks every minute, so the page turns to "In progress" when the session starts. */
+  const now = useNow();
   
   const training = trainingData?.data;
   const loginUrl = `/login?returnTo=${encodeURIComponent(
@@ -162,17 +167,6 @@ function RatingAndFeedback({
     </div>
   );
 }
-
-  // Get mode text
-  const getModeText = () => {
-    if (!training?.type) return "Online";
-    switch (training.type) {
-      case "ONLINE": return "Online";
-      case "OFFLINE": return "Offline";
-      case "HYBRID": return "Hybrid(Online + Inperson)";
-      default: return "Online";
-    }
-  };
 
   // Check if user is enrolled
   const isEnrolled = () => {
@@ -282,7 +276,7 @@ function RatingAndFeedback({
       // @ts-expect-error Razorpay global
       const rzp = new Razorpay(options);
 
-      rzp.on("payment.failed", async (res: any) => {
+      rzp.on("payment.failed", async (res: RazorpayPaymentFailure) => {
         console.error("Payment Failure:", res);
         toast.error("Payment failed! Reason:\n" + clientSafeText(res.error.description), {
           autoClose: false,
@@ -377,146 +371,82 @@ function RatingAndFeedback({
   const institutionName = training.instructor?.institutionName || "Institution";
   const courseTags = getCourseTags();
 
-  const chip = "inline-flex items-center gap-2 rounded-full border border-white/25 px-3.5 py-1.5 text-white/90";
-  const panel = "card p-6 sm:p-7";
+  const status = sessionStatus(training.startDate, training.endDate, now);
+  const topics = (training.lessons ?? []).map((l) => l.title).filter(Boolean);
 
   return (
-    <PageFrame tone="surface">
-      <PageHero
-        background={training.coverImg}
-        kicker={
-          <button type="button" onClick={() => navigate(-1)} className="nudge inline-flex items-center gap-2 text-white/80 underline decoration-white/30 underline-offset-4 hover:text-white">
-            <ArrowLeft size={16} aria-hidden="true" />
-            Back
-          </button>
-        }
-        title={training.title}
-        description={
-          <>
-            <p>{training.category || "Professional Program"}</p>
-            <ul className="t-small mt-5 flex flex-wrap gap-3" aria-label="Course details">
-              <li className={chip}>
-                <CalendarBlank size={18} aria-hidden="true" />
-                {formatDate(training.startDate)}
-              </li>
-              <li className={chip}>
-                <MapPin size={18} aria-hidden="true" />
-                {getModeText()}
-              </li>
-              <li className={chip}>
-                <UserCircle size={18} aria-hidden="true" />
-                {instructorName}
-              </li>
-            </ul>
-          </>
-        }
-        image={{ src: training.coverImg || "/course-images/default.jpg", alt: training.title }}
-      />
-
-      <section className="section" aria-label="Course information">
-        <div className="container-x grid gap-8 lg:grid-cols-[1fr_22rem] lg:gap-12">
-          {/* Main Content */}
-          <div className="grid content-start gap-6">
-            <Reveal className={panel}>
-              <h2 className="t-heading">About</h2>
-              <p className="t-body mt-4 text-ink/75">{training.description}</p>
-            </Reveal>
-
-            {training.lessons && training.lessons.length > 0 && (
-              <Reveal className={panel}>
-                <h2 className="t-heading">Topics Covered</h2>
-                <ul className="mt-5 grid gap-3">
-                  {training.lessons.map((lesson, idx) => (
-                    <li key={idx} className="flex items-start gap-3">
-                      <CheckCircle size={22} weight="fill" className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-                      <span className="t-body">{lesson.title}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Reveal>
-            )}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Reveal className="card bg-white p-6">
-                <h3 className="t-small text-ink/60">Instructor</h3>
-                <p className="t-heading mt-1 break-words">{instructorName}</p>
-              </Reveal>
-              <Reveal delay={0.06} className="card bg-white p-6">
-                <h3 className="t-small text-ink/60">Institution</h3>
-                <p className="t-heading mt-1 break-words">{institutionName}</p>
-              </Reveal>
+    <CourseDetailLayout
+      title={training.title}
+      summary={training.description}
+      category={courseTags[0]}
+      coverImg={training.coverImg}
+      topActions={
+        <button type="button" onClick={() => navigate(-1)} className="nudge inline-flex items-center gap-2 text-ink/70 underline decoration-ink/20 underline-offset-4 hover:text-deep">
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back
+        </button>
+      }
+      status={status}
+      startIso={training.startDate}
+      endIso={training.endDate}
+      mode={training.type}
+      location={training.location || undefined}
+      description={training.description}
+      instructor={{
+        name: instructorName === "Instructor" ? undefined : instructorName,
+        institution: institutionName === "Institution" ? undefined : institutionName,
+      }}
+      whatYouLearn={topics}
+      terms={courseTerms(training.type)}
+      sidebar={
+        !isEnrolled() ? (
+          <RegisterPanel
+            cost={training.cost}
+            status={status}
+            mode={training.type}
+            onRegister={handleRegister}
+            pending={isPending}
+            startIso={training.startDate}
+          />
+        ) : (
+          <div className="card grid gap-4 p-6 sm:p-7">
+            <div className="flex items-center gap-2 text-green-700">
+              <CheckCircle size={22} weight="fill" aria-hidden="true" />
+              <span className="t-label">Already Enrolled</span>
             </div>
-          </div>
 
-          {/* Right Sidebar */}
-          <div className="grid content-start gap-5 max-lg:order-first lg:sticky lg:top-28 lg:self-start">
-            {!isEnrolled() ? (
-              <div className="on-dark rounded-card bg-deep p-6 text-white sm:p-7">
-                <p className="t-heading !text-white">Interested in this course?</p>
-                <p className="t-lead mt-2 text-white/80">
-                  {Number(training.cost || 0) > 0 ? `₹${Number(training.cost || 0).toLocaleString()}` : "Free to join"}
-                </p>
-                <button type="button" onClick={handleRegister} disabled={isPending} className="btn btn-inverse mt-6 w-full">
-                  {isPending ? "Processing..." : "Enroll Now"}
-                </button>
-              </div>
-            ) : (
-              <div className={`${panel} grid gap-4`}>
-                <div className="flex items-center gap-2 text-green-700">
-                  <CheckCircle size={22} weight="fill" aria-hidden="true" />
-                  <span className="t-label">Already Enrolled</span>
-                </div>
-
-                {safeHref(training.link) && (
-                  <button type="button" onClick={() => window.open(safeHref(training.link), "_blank", "noopener,noreferrer")} className="btn btn-primary w-full">
-                    <ArrowSquareOut size={18} aria-hidden="true" />
-                    Access Course
-                  </button>
-                )}
-
-                {training.enrolments?.[0]?.certificate && (
-                  <>
-                    <button type="button" onClick={() => window.open(training.enrolments?.[0]?.certificate, "_blank")} className="btn btn-primary w-full">
-                      <Certificate size={18} aria-hidden="true" />
-                      Download Certificate
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => window.open(`https://www.linkedin.com/shareArticle?mini=true&url=${training.enrolments?.[0]?.certificate}&text=I completed ${training.title} on STEM for Society!`, "_blank")}
-                      className="btn btn-secondary w-full"
-                    >
-                      <FaLinkedin size={16} aria-hidden="true" />
-                      Share on LinkedIn
-                    </button>
-                  </>
-                )}
-                {training.displayFeedback && (
-                  <div className="rounded-card border border-tint bg-surface p-4">
-                    <RatingAndFeedback data={training} id={id!} disabled={training.ratings?.length > 0} />
-                  </div>
-                )}
-              </div>
+            {safeHref(training.link) && (
+              <button type="button" onClick={() => window.open(safeHref(training.link), "_blank", "noopener,noreferrer")} className="btn btn-primary w-full">
+                <ArrowSquareOut size={18} aria-hidden="true" />
+                Access Course
+              </button>
             )}
 
-            {/* Course Info */}
-            <dl className="card grid gap-4 p-6">
-              <div>
-                <dt className="t-small text-ink/60">Duration</dt>
-                <dd className="t-body mt-1 font-medium">{calculateDuration(training?.startDate, training?.endDate)}</dd>
+            {training.enrolments?.[0]?.certificate && (
+              <>
+                <button type="button" onClick={() => window.open(training.enrolments?.[0]?.certificate, "_blank")} className="btn btn-primary w-full">
+                  <Certificate size={18} aria-hidden="true" />
+                  Download Certificate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.open(`https://www.linkedin.com/shareArticle?mini=true&url=${training.enrolments?.[0]?.certificate}&text=I completed ${training.title} on STEM for Society!`, "_blank")}
+                  className="btn btn-secondary w-full"
+                >
+                  <FaLinkedin size={16} aria-hidden="true" />
+                  Share on LinkedIn
+                </button>
+              </>
+            )}
+            {training.displayFeedback && (
+              <div className="rounded-card border border-tint bg-surface p-4">
+                <RatingAndFeedback data={training} id={id!} disabled={training.ratings?.length > 0} />
               </div>
-              <div className="border-t border-tint pt-4">
-                <dt className="t-small text-ink/60">Mode</dt>
-                <dd className="t-body mt-1 font-medium">{getModeText()}</dd>
-              </div>
-              <div className="border-t border-tint pt-4">
-                <dt className="t-small text-ink/60">Certificate</dt>
-                <dd className="t-body mt-1 font-medium">Yes, Upon Completion</dd>
-              </div>
-            </dl>
+            )}
           </div>
-        </div>
-      </section>
-
+        )
+      }
+    >
       <EnrolmentConfirmDialog
         opened={confirmOpen}
         onClose={() => setConfirmOpen(false)}
@@ -528,7 +458,7 @@ function RatingAndFeedback({
         isProcessing={isPending}
         loginUrl={loginUrl}
       />
-    </PageFrame>
+    </CourseDetailLayout>
   );
 };
 

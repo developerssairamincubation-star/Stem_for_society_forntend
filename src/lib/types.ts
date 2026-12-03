@@ -183,3 +183,11 @@ export type EnquiryTransactionType = {
   idempotencyId: string | null;
   amount: string;
 };
+
+/** The payload Razorpay Checkout passes to its "payment.failed" handler (the fields this app reads). */
+export type RazorpayPaymentFailure = {
+  error: {
+    description?: string;
+    metadata: { order_id?: string; payment_id?: string };
+  };
+};

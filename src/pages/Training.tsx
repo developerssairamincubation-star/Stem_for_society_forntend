@@ -20,6 +20,8 @@ import {
 } from "../lib/courseCategories";
 import { GenericError, GenericResponse } from "../lib/types";
 import { calculateDuration, formatDate } from "../lib/utils";
+import { istMonthYear, sessionStatus } from "@/lib/sessionTime";
+import { useNow } from "@/hooks/useNow";
 import { programs } from "@/sfs/data/content";
 import { PageFrame, PageHero } from "@/sfs/components/page/PageFrame";
 import { headerImages } from "@/sfs/data/headerImages";
@@ -123,7 +125,7 @@ const MODE_DESCRIPTION = { ONLINE: "Live Online Sessions", HYBRID: "Online + Off
 function groupByMonth(list: Session[]): [string, Session[]][] {
   const groups = new Map<string, Session[]>();
   for (const t of [...list].sort(byStartDate)) {
-    const key = t.startDate && dayjs(t.startDate).isValid() ? dayjs(t.startDate).format("MMMM YYYY") : "Date to be announced";
+    const key = istMonthYear(t.startDate) ?? "Date to be announced";
     groups.set(key, [...(groups.get(key) ?? []), t]);
   }
   return [...groups.entries()];
@@ -151,6 +153,8 @@ const Training: React.FC = () => {
   const view: View = params.get("view") === "list" ? "list" : "container";
   const filterByMe = params.get("me") === "true";
   const [search, setSearch] = useState<string>("");
+  /** Ticks every minute, so a session greys out as "In progress" the moment it starts. */
+  const now = useNow();
 
   const setParam = (key: string, value: string | null) =>
     setParams(
@@ -170,20 +174,20 @@ const Training: React.FC = () => {
    * missing.
    */
   const shown = useMemo(() => {
-    const startOfToday = dayjs().startOf("day");
     const term = search.trim().toLowerCase();
     return (sessions ?? []).filter((t) => {
       if (filterByMe) {
         if (!isRegistered(t)) return false;
       } else {
         if (!t.academySkill) return false;
-        if (t.startDate && dayjs(t.endDate || t.startDate).isBefore(startOfToday)) return false;
+        // Gone from Our Academy the moment it ends; enrolled students still find it under My Courses.
+        if (sessionStatus(t.startDate, t.endDate, now) === "ended") return false;
       }
       if (programme && t.academySkill !== programme) return false;
       if (term && !`${t.title} ${t.description ?? ""}`.toLowerCase().includes(term)) return false;
       return true;
     });
-  }, [sessions, filterByMe, programme, search]);
+  }, [sessions, filterByMe, programme, search, now]);
 
   if (isLoading) {
     return <PageLoading label="Loading training and events…" />;
@@ -325,6 +329,7 @@ const Training: React.FC = () => {
                               price={event.cost}
                               category={programmeLabel(event)}
                               isEnrolled={isRegistered(event)}
+                              status={sessionStatus(event.startDate, event.endDate, now)}
                             />
                           </Reveal>
                         ))}
@@ -349,7 +354,11 @@ const Training: React.FC = () => {
                         duration={calculateDuration(course.startDate, course.endDate)}
                         mode={course.type}
                         modeDescription={MODE_DESCRIPTION[course.type] ?? "Live Online Sessions"}
-                        startDate={formatDate(course.startDate)}
+                        startIso={course.startDate}
+                        endIso={course.endDate}
+                        price={course.cost}
+                        href={sessionHref(course)}
+                        status={sessionStatus(course.startDate, course.endDate, now)}
                       />
                     </Reveal>
                   ))}
