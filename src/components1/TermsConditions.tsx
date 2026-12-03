@@ -6,7 +6,7 @@ import { headerImages } from "@/sfs/data/headerImages";
 const TermsConditions: React.FC = () => {
   return (
     <PageFrame>
-      <PageHero background={headerImages.policy} title="Terms & Conditions" description="STEM for Society | Effective Date: January 2026" />
+      <PageHero background={headerImages.terms} title="Terms & Conditions" description="STEM for Society | Effective Date: January 2026" />
 
       <section className="section" aria-label="Terms & Conditions">
         <div className="container-x">

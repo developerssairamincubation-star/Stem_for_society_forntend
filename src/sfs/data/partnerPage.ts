@@ -4,8 +4,8 @@ import { Buildings, GraduationCap, Rocket, Flask, type Icon } from '@phosphor-ic
 
 export const partnerHero = {
   description: 'Together, we can create more opportunities, build bigger impact and empower the next generation.',
-  image: '/images/partner.jpg',
-  alt: 'Students and professionals working together at a laptop',
+  image: '/images/pages/partner-hero.jpg',
+  alt: 'Partners from different organisations meeting around a table',
 } as const
 
 export const partnerCategoriesIntro = {
@@ -42,8 +42,8 @@ export const partnerCategories: readonly PartnerCategory[] = [
     title: 'Startups',
     description: 'Innovative startups and early-stage teams interested in mentorship, innovation, entrepreneurship and ecosystem collaboration.',
     icon: Rocket,
-    image: '/images/program-industry.jpg',
-    alt: 'Hands sketching a hardware prototype on technical drawings',
+    image: '/images/pages/partner-startups.jpg',
+    alt: 'A startup team watching a colleague present at a whiteboard',
     type: 'Startup',
     cta: 'Register as a startup',
   },
@@ -51,8 +51,8 @@ export const partnerCategories: readonly PartnerCategory[] = [
     title: 'Corporate',
     description: 'Technology, biotechnology and industry leaders interested in connecting with students, sharing expertise and developing future-ready talent.',
     icon: Buildings,
-    image: '/images/network.jpg',
-    alt: 'A professional with a tablet beside a glass-walled server room',
+    image: '/images/pages/partner-corporate.jpg',
+    alt: 'Business professionals discussing work around a meeting table',
     type: 'Corporate',
     cta: 'Register as corporate',
   },
@@ -60,8 +60,8 @@ export const partnerCategories: readonly PartnerCategory[] = [
     title: 'Incubators & Innovation Centres',
     description: 'Accelerators, research centres and innovation hubs interested in supporting emerging ideas, entrepreneurship and student innovation.',
     icon: Flask,
-    image: '/images/hero-v2.jpg',
-    alt: 'A young person looking up, with science labs and a city skyline layered over them',
+    image: '/images/pages/partner-incubators.jpg',
+    alt: 'Two scientists in lab coats working at computers in a laboratory',
     type: 'Incubator / Innovation Centre',
     cta: 'Register as an incubator',
   },
@@ -81,8 +81,8 @@ export const registerIntro = {
   lead: "Let's build a stronger ecosystem together.",
   description: 'Tell us about your organisation and how you would like to collaborate with STEM for Society.',
   message: 'Together for a Greater Impact',
-  image: '/images/institutions/campus-hero.jpg',
-  alt: 'A campus of glass buildings around a lake',
+  image: '/images/pages/partner-register.jpg',
+  alt: 'Two professionals shaking hands across a table',
 } as const
 
 /** Ways to collaborate, taken from what STEM for Society already offers. */

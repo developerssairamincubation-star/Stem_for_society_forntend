@@ -5,8 +5,12 @@ const ease = [0.16, 1, 0.3, 1] as const
 
 /** The photographs the sign-in screens use, each cropped so the people stay in frame. */
 const scenes = {
-  student: { src: '/images/hero-v2.jpg', width: 1072, height: 760, position: '46% 18%' },
+  /** Student login. */
+  student: { src: '/images/pages/auth-login.jpg', width: 1600, height: 1067, position: '62% 40%' },
+  signup: { src: '/images/pages/auth-signup.jpg', width: 1600, height: 900, position: '50% 45%' },
+  forgot: { src: '/images/pages/auth-forgot-password.jpg', width: 1600, height: 1067, position: '50% 50%' },
   partner: { src: '/images/partner.jpg', width: 1200, height: 800, position: '72% 35%' },
+  partnerSignup: { src: '/images/pages/partner-signup.jpg', width: 1600, height: 900, position: '50% 50%' },
   admin: { src: '/images/network.jpg', width: 1600, height: 1068, position: '68% 30%' },
 } as const
 

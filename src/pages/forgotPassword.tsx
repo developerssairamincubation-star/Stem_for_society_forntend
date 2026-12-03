@@ -676,6 +676,7 @@ const ForgotPassword = () => {
 
   return (
     <AuthShell
+      scene="forgot"
       title={stepCopy[currentStep].title}
       description={stepCopy[currentStep].description}
       brandTitle="Reset your password and get back to innovating"

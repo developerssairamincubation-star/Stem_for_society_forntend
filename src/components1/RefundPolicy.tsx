@@ -5,7 +5,7 @@ import { headerImages } from "@/sfs/data/headerImages";
 const RefundPolicy: React.FC = () => {
   return (
     <PageFrame>
-      <PageHero background={headerImages.policy} title="Refund & Cancellation Policy" description="STEM for Society | Effective Date: January 2026" />
+      <PageHero background={headerImages.refund} title="Refund & Cancellation Policy" description="STEM for Society | Effective Date: January 2026" />
 
       <section className="section" aria-label="Refund & Cancellation Policy">
         <div className="container-x">

@@ -131,6 +131,7 @@ const Signup = () => {
 
   return (
     <AuthShell
+      scene="signup"
       title="Create an account"
       description="Enter your details to get started."
       brandTitle="Join the community"

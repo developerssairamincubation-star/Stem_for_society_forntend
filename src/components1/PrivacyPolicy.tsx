@@ -8,7 +8,7 @@ const PrivacyPolicy: React.FC = () => {
 
   return (
     <PageFrame>
-      <PageHero background={headerImages.policy} title="Privacy Policy" description="STEM for Society | Effective Date: January 2026" />
+      <PageHero background={headerImages.privacy} title="Privacy Policy" description="STEM for Society | Effective Date: January 2026" />
 
       <section className="section" aria-label="Privacy Policy">
         <div className="container-x">

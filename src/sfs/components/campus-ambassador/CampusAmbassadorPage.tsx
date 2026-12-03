@@ -39,10 +39,10 @@ export function CampusAmbassadorPage() {
             className="overflow-hidden rounded-panel border border-tint"
           >
             <img
-              src="/images/institutions/soft-skills.jpg"
-              alt="Three students laughing together over their laptops"
-              width={900}
-              height={599}
+              src="/images/pages/campus-ambassador.jpg"
+              alt="Students filling a college lecture hall for a talk"
+              width={1600}
+              height={1066}
               className="aspect-[4/3] w-full object-cover"
             />
           </motion.div>
