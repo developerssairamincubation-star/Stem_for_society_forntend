@@ -9,8 +9,14 @@
  * cut off.
  *
  * This is a convenience policy in the browser. The API token still carries its
- * own expiry (7 days), which the server enforces whatever happens here.
+ * own expiry (1 day), which the server enforces whatever happens here.
  */
+
+/**
+ * Lifetime of a sign-in token, matching AUTH_TOKEN_EXPIRES_IN ("1d") in the backend. A stored sign-in older
+ * than this is discarded in the browser too, so nobody sees a signed-in screen whose every request fails.
+ */
+export const AUTH_TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export type DailyRole = "admin" | "partner";
 

@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { API_URL } from "../Constants";
 import { api, clearRoleSession } from "./api";
 import {
+  AUTH_TOKEN_MAX_AGE_MS,
   recordActivity,
   stampSession,
   storedSessionHasLapsed,
@@ -45,8 +46,8 @@ export function useUser({ extraOnSuccess = () => null }: UseUserArgs = {}) {
         if (stored) {
           try {
             const parsed = JSON.parse(stored);
-            // Check if stored data has expired (7 days)
-            if (parsed.timestamp && Date.now() - parsed.timestamp > 7 * 24 * 60 * 60 * 1000) {
+            // Check if stored data has expired (AUTH_TOKEN_MAX_AGE_MS, one day)
+            if (parsed.timestamp && Date.now() - parsed.timestamp > AUTH_TOKEN_MAX_AGE_MS) {
               localStorage.removeItem("studentAuth");
               return null;
             }
@@ -150,11 +151,11 @@ export function usePartner({ extraOnSuccess = () => null }: UseUserArgs = {}) {
         if (storedAuth) {
           try {
             authObject = JSON.parse(storedAuth);
-            // Check if stored data has expired (7 days), or if the session
+            // Check if stored data has expired (AUTH_TOKEN_MAX_AGE_MS, one day), or if the session
             // is from an earlier day and was left idle (see lib/session.ts).
             if (
               (authObject.timestamp &&
-                Date.now() - authObject.timestamp > 7 * 24 * 60 * 60 * 1000) ||
+                Date.now() - authObject.timestamp > AUTH_TOKEN_MAX_AGE_MS) ||
               storedSessionHasLapsed("partner", authObject)
             ) {
               clearRoleSession("partnerAuth");
@@ -254,11 +255,11 @@ export function useAdmin({ extraOnSuccess = () => null }: UseUserArgs = {}) {
         if (storedAuth) {
           try {
             authObject = JSON.parse(storedAuth);
-            // Check if stored data has expired (7 days), or if the session
+            // Check if stored data has expired (AUTH_TOKEN_MAX_AGE_MS, one day), or if the session
             // is from an earlier day and was left idle (see lib/session.ts).
             if (
               (authObject.timestamp &&
-                Date.now() - authObject.timestamp > 7 * 24 * 60 * 60 * 1000) ||
+                Date.now() - authObject.timestamp > AUTH_TOKEN_MAX_AGE_MS) ||
               storedSessionHasLapsed("admin", authObject)
             ) {
               clearRoleSession("adminAuth");
