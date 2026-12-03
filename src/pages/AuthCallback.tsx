@@ -1,4 +1,5 @@
 import { toastError } from "@/lib/utils";
+import type { HttpErrorLike } from "@/lib/errors";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -116,7 +117,8 @@ const AuthCallback = () => {
             accessToken: session.access_token,
           });
           if (isMounted) completeSignIn(response.data);
-        } catch (error: any) {
+        } catch (caught) {
+          const error = caught as HttpErrorLike;
           /**
            * The one expected failure: there is no account yet and the server
            * needs a mobile number before it can create one. Everything else is
@@ -131,7 +133,8 @@ const AuthCallback = () => {
           }
           throw error;
         }
-      } catch (error: any) {
+      } catch (caught) {
+        const error = caught as HttpErrorLike;
         // The status only: the full error carries request config and headers.
         if (import.meta.env.DEV) console.error("Google sign-in failed:", error?.response?.status ?? error?.message);
         toastError(error, "Google sign-in failed");
@@ -159,7 +162,8 @@ const AuthCallback = () => {
       });
       setShowPhoneVerification(false);
       completeSignIn(response.data);
-    } catch (error: any) {
+    } catch (caught) {
+      const error = caught as HttpErrorLike;
       if (import.meta.env.DEV) console.error("Google sign-up failed:", error?.response?.status ?? error?.message);
       // Kept open so a duplicate mobile number can be corrected in place
       // instead of restarting the whole OAuth round trip.

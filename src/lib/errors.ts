@@ -496,3 +496,12 @@ export function messageForViewer(error: AppError, isAdmin: boolean): string {
   if (!isAdmin) return error.userMessage;
   return `${error.userMessage} - ${error.adminHint} (ref ${error.correlationId})`;
 }
+
+/**
+ * The fields catch blocks read from a failed API call (an axios error or anything shaped like one). Used in place of
+ * `catch (error: any)` so call sites stay typed.
+ */
+export type HttpErrorLike = {
+  message?: string;
+  response?: { status?: number; data?: { code?: string; error?: string; message?: string } };
+};

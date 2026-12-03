@@ -16,7 +16,7 @@ import {
   Title,
 } from "@mantine/core";
 import { DateInput, TimeInput } from "@mantine/dates";
-import { useForm, zodResolver } from "@mantine/form";
+import { useForm } from "@mantine/form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import {
@@ -32,6 +32,7 @@ import * as z from "zod";
 import Loading from "../../components/Loading";
 import PartnerErrorHandler from "../../components/PartnerErrorHandler";
 import { api } from "../../lib/api";
+import { zodFormResolver } from "../../lib/zodFormResolver";
 import { getApprovalStatus } from "../../lib/approvalStatus";
 import {
   ACADEMY_SKILL_OPTIONS,
@@ -84,8 +85,8 @@ const courseFormSchema = z
     location: z.string().optional(),
     // Sent to the API as `trainingLink`.
     link: z.string().url("Must be a valid URL").nullable().or(z.literal("")),
-    startDate: z.date({ required_error: "Start date is required" }),
-    endDate: z.date({ required_error: "End date is required" }),
+    startDate: z.date({ error: "Start date is required" }),
+    endDate: z.date({ error: "End date is required" }),
     // Not saved on their own: merged into startDate / endDate before sending.
     startTime: z.string().min(1, "Start time is required"),
     endTime: z.string().min(1, "End time is required"),
@@ -106,7 +107,7 @@ const courseFormSchema = z
           .url("Valid URL required")
           .nullable()
           .or(z.literal("")),
-        lastDate: z.date({ required_error: "Lesson date is required" }),
+        lastDate: z.date({ error: "Lesson date is required" }),
       }),
     ),
   })
@@ -205,7 +206,7 @@ export default function PartnerEditCourse() {
         },
       ],
     },
-    validate: zodResolver(courseFormSchema),
+    validate: zodFormResolver(courseFormSchema),
   });
 
   useEffect(() => {

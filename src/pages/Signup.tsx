@@ -119,7 +119,7 @@ const Signup = () => {
       // Disable all background activities
       setIsGoogleSigningUp(true);
       await signInWithGoogle("signup");
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Google sign-up error:', error);
       toastError(error, "Failed to sign up with Google");
       setIsGoogleSigningUp(false);

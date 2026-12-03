@@ -47,7 +47,7 @@ export const isValidComplexPassword = (password: string) => VALIDATION_REGEX.COM
 export const isValidLinkedInUrl = (value: string) => {
   if (!value) return false;
   const trimmed = value.trim();
-  const urlPattern = /^(https?:\/\/)?(www\.)?linkedin\.com\/(in|company)\/[a-z0-9_%\-]{3,100}\/?(\?.*)?$/i;
+  const urlPattern = /^(https?:\/\/)?(www\.)?linkedin\.com\/(in|company)\/[a-z0-9_%-]{3,100}\/?(\?.*)?$/i;
   return urlPattern.test(trimmed);
 };
 
@@ -66,7 +66,24 @@ export const isValidDateOfBirth = (value: string | Date | null) => {
   return age >= 16 && age <= 50;
 };
 
-export const validateCampusAmbassadorStep = (step: number, data: any) => {
+/** Fields the campus ambassador form checks; the form may carry others. */
+export type CampusAmbassadorStepData = {
+  firstName?: string;
+  lastName?: string;
+  educationLevel?: string;
+  department?: string;
+  dateOfBirth?: string | Date | null;
+  currentYear?: string | number;
+  linkedinProfile?: string;
+  email?: string;
+  mobileNumber?: string;
+  otpVerified?: boolean;
+  institutionName?: string;
+  manualInstitutionName?: string;
+  city?: string;
+};
+
+export const validateCampusAmbassadorStep = (step: number, data: CampusAmbassadorStepData) => {
   const errors: string[] = [];
 
   if (step === 1) {
@@ -112,10 +129,25 @@ export const validateCampusAmbassadorStep = (step: number, data: any) => {
   return errors;
 };
 
+/** Fields the partner registration form checks. */
+export type PartnerRegistrationStepData = {
+  companyName?: string;
+  instructorName?: string;
+  hasGst?: boolean;
+  gst?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  addressLine1?: string;
+  email?: string;
+  phone?: string;
+  password?: string;
+};
+
 /**
  * Validates partner/institution details
  */
-export const validatePartnerRegistrationStep = (step: number, data: any) => {
+export const validatePartnerRegistrationStep = (step: number, data: PartnerRegistrationStepData) => {
   if (step === 1) {
     if (!data.companyName) return "Company name is required";
     if (data.instructorName && (data.instructorName.length < 1 || data.instructorName.length > 50)) {

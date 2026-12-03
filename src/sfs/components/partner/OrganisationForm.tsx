@@ -246,7 +246,7 @@ export function OrganisationForm({
       <div className="flex flex-wrap items-center justify-between gap-4 sm:col-span-2">
         <p className="t-small text-ink/60">
           Already a partner?{' '}
-          <Link to="/partner/signin" className="text-deep underline decoration-tint decoration-2 underline-offset-4 hover:decoration-deep">
+          <Link to="/partner/signin" className="-my-3 inline-block py-3 text-deep underline decoration-tint decoration-2 underline-offset-4 hover:decoration-deep">
             Sign in
           </Link>
         </p>

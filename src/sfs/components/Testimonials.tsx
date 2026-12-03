@@ -152,7 +152,7 @@ export function Testimonials() {
                 onClick={() => setActive(i)}
                 aria-label={`Show testimonial ${i + 1}: ${t.name}`}
                 aria-current={i === active ? 'true' : undefined}
-                className="grid h-8 place-items-center px-1"
+                className="grid h-11 min-w-6 place-items-center px-2"
               >
                 <span className={`block h-2 rounded-full transition-[width,background-color] duration-300 ${i === active ? 'w-8 bg-deep' : 'w-2 bg-deep/25 hover:bg-deep/50'}`} />
               </button>

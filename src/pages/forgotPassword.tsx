@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import type { HttpErrorLike } from "@/lib/errors";
 import { Navigate, useNavigate, Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { useUser } from "../lib/hooks";
@@ -83,7 +84,7 @@ const ForgotPasswordForm = ({
   const hasMinLength = password.length >= 8;
   const hasUppercase = /[A-Z]/.test(password);
   const hasLowercase = /[a-z]/.test(password);
-  const hasSpecialChar = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password);
+  const hasSpecialChar = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password);
   const passwordsMatch = password === confirmPassword && password.length > 0;
   const isPasswordValid = hasMinLength && hasUppercase && hasLowercase && hasSpecialChar;
 
@@ -447,7 +448,7 @@ const ForgotPassword = () => {
     if (password.length < 8) errors.push("Password must be at least 8 characters long");
     if (!/[A-Z]/.test(password)) errors.push("Password must contain at least one uppercase letter");
     if (!/[a-z]/.test(password)) errors.push("Password must contain at least one lowercase letter");
-    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) errors.push("Password must contain at least one special character");
+    if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) errors.push("Password must contain at least one special character");
     return errors;
   };
 
@@ -475,7 +476,8 @@ const ForgotPassword = () => {
       } else {
         toast.error('Failed to send OTP');
       }
-    } catch (error: any) {
+    } catch (caught) {
+      const error = caught as HttpErrorLike;
       console.error("Send OTP error:", error);
       
       if (error?.response?.status === 429) {
@@ -519,7 +521,8 @@ const ForgotPassword = () => {
       } else {
         toast.error('Invalid OTP. Please try again.');
       }
-    } catch (error: any) {
+    } catch (caught) {
+      const error = caught as HttpErrorLike;
       console.error("Verify OTP error:", error);
       
       if (error?.response?.status === 400) {
@@ -594,7 +597,8 @@ const ForgotPassword = () => {
       } else {
         toast.error("Failed to reset password. Please try again.");
       }
-    } catch (error: any) {
+    } catch (caught) {
+      const error = caught as HttpErrorLike;
       console.error("Reset password error:", error);
       
       if (error?.response?.status === 400) {

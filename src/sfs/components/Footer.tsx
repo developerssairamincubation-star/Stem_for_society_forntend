@@ -113,7 +113,7 @@ export function Footer() {
           </div>
           <address className="t-small text-white/80 not-italic">
             {contact.address} ·{' '}
-            <a href={`tel:${contact.phone}`} className="hover:underline">
+            <a href={`tel:${contact.phone}`} className="-my-3 inline-block py-3 hover:underline">
               {contact.phone}
             </a>
           </address>

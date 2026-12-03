@@ -41,7 +41,7 @@ export function useHybridAuth({ extraOnSuccess = () => null }: UseHybridAuthArgs
   const signInGoogle = async () => {
     try {
       await supabaseSignInWithGoogle();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toastError(error, "Failed to sign in with Google");
     }
   };
@@ -58,7 +58,7 @@ export function useHybridAuth({ extraOnSuccess = () => null }: UseHybridAuthArgs
         emailSignOut();
       }
       navigate("/login");
-    } catch (error: any) {
+    } catch (error: unknown) {
       toastError(error, "Failed to sign out");
     }
   };

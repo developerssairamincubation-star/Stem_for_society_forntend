@@ -35,7 +35,7 @@ const LoginForm: React.FC<LoginFormProps> = ({
       // Fallback to direct Supabase auth if no prop provided
       try {
         await signInWithGoogle();
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error("Google OAuth login failed:", error);
         toastError(error, "Failed to sign in with Google");
       }

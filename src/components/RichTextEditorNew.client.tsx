@@ -34,10 +34,12 @@ type RichTextEditorNewProps = ComponentPropsWithRef<typeof ReactQuill> & {
   ref?: React.Ref<ReactQuill>
 }
 
+type QuillEditor = ReturnType<ReactQuill['getEditor']>;
+
 export type RichTextEditorHandle = {
-  editor?: any;
-  getEditorContents: () => any;
-  getEditorSelection: () => any;
+  editor?: QuillEditor;
+  getEditorContents: () => ReturnType<QuillEditor['getContents']> | undefined;
+  getEditorSelection: () => ReturnType<QuillEditor['getSelection']> | undefined;
 };
 
 const RichTextEditorNew = forwardRef<RichTextEditorHandle, RichTextEditorNewProps>(

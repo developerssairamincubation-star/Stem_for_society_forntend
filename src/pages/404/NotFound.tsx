@@ -15,7 +15,7 @@ const SUGGESTIONS = [
   { to: "/courses", label: "Courses", hint: "Browse every programme on offer" },
   { to: "/training", label: "Trainings", hint: "Live and upcoming sessions" },
   { to: "/blogs", label: "Blog", hint: "Articles from our community" },
-  { to: "/training", label: "Get started", hint: "Explore our programs" },
+  { to: "/community", label: "Community", hint: "Join students and mentors" },
 ];
 
 type NotFoundProps = {
