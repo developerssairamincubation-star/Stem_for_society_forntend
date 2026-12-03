@@ -20,6 +20,7 @@ import "./sfs/styles/sfs-premium.css";
 import "./sfs/lib/motion/motion.css";
 import { startAutoMotion } from "./sfs/lib/motion/autoMotion";
 import "./index.css";
+import "./styles/logo-loader.css";
 
 /* Start reporting before anything else, so failures during boot are captured. */
 initObservability();

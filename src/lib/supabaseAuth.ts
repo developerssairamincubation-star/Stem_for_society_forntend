@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { supabase, supabaseConfigured } from "./supabase";
 
 export interface AuthUser {
   uid: string;
@@ -44,6 +44,12 @@ export const signInWithGoogle = async (
   _mode: "signin" | "signup" = "signin",
   returnTo?: string,
 ): Promise<void> => {
+  // The Google button always shows. On a copy of the site built without the Supabase keys (a local checkout,
+  // say), say so plainly instead of failing with a network error against the placeholder address.
+  if (!supabaseConfigured) {
+    throw new Error("Google sign-in is not set up on this copy of the site. Please use your email and password.");
+  }
+
   try {
     if (returnTo) sessionStorage.setItem("postLoginRedirect", returnTo);
     else sessionStorage.removeItem("postLoginRedirect");

@@ -78,6 +78,7 @@ const BareNotFound = () => <NotFound variant="bare" />;
 
 import { queryClient } from "./lib/api";
 import ScrollToTop from "./components/ScrollToTop";
+import { LogoLoader } from "./components/LogoLoader";
 
 
 
@@ -215,7 +216,7 @@ function App() {
       <ErrorBoundary>
         <NuqsAdapter>
           <QueryClientProvider client={queryClient}>
-            <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div></div>}>
+            <Suspense fallback={<LogoLoader size="lg" className="min-h-screen bg-slate-50" />}>
               {/* Backstop for routes that sit outside a layout, and for a
                   crash in a layout itself. Layout-level boundaries handle the
                   ordinary case and keep the chrome on screen. */}

@@ -8,24 +8,35 @@
 	<title>Stem For Society</title>
 	<!-- A 64px icon. Without this link browsers fetch the 214 KB favicon.ico on every visit. -->
 	<link rel="icon" type="image/png" href="/favicon-64.png" />
+	<!-- The loading screen shows this logo before anything else. -->
+	<link rel="preload" as="image" href="/images/brand/sfs-logo.png" />
 	<!-- Removed external Google Fonts. Poppins is now provided via @fontsource/poppins -->
+	<!-- Without JavaScript the first-load screen would never leave, so hide it. -->
+	<noscript>
+		<style>#boot-screen { display: none; }</style>
+	</noscript>
 </head>
 
 <body>
-	<div id="root">
-		<!--
-			Shown until React mounts (React clears this container on first render).
-			If the bundle fails to download or throws before mounting, boot-check.js
-			turns this into a readable message instead of a blank page.
-		-->
-		<div id="boot-fallback"
-			style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;background:#f8fafc">
-			<div style="text-align:center;max-width:520px">
-				<div id="boot-spinner"
-					style="width:38px;height:38px;margin:0 auto;border:4px solid #dbeafe;border-top-color:#2563eb;border-radius:50%;animation:boot-spin 1s linear infinite">
-				</div>
-				<div id="boot-message" style="color:#64748b;margin-top:18px;font-size:14px">Loading…</div>
+	<div id="root"></div>
+
+	<!--
+		First-load screen. It sits over the page while the site's files, the first page and its pictures load,
+		counts up to 100% and then fades out, so the first page appears complete instead of in pieces.
+		boot-check.js drives it; React never touches it. The logo matches the app's LogoLoader
+		(src/styles/logo-loader.css), with the same rules inlined below for the first paint.
+	-->
+	<div id="boot-screen" role="progressbar" aria-label="Loading STEM for Society" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+		<div class="boot-inner">
+			<div id="boot-logo" class="boot-logo" aria-hidden="true">
+				<img class="boot-logo__dna" src="/images/brand/sfs-logo.png" alt="" width="112" height="112">
+				<img class="boot-logo__words" src="/images/brand/sfs-logo.png" alt="" width="112" height="112">
 			</div>
+			<div id="boot-progress" class="boot-progress" aria-hidden="true">
+				<div class="boot-bar"><span id="boot-bar-fill" class="boot-bar__fill"></span></div>
+				<div id="boot-percent" class="boot-percent">0%</div>
+			</div>
+			<div id="boot-message" class="boot-message">Loading…</div>
 		</div>
 	</div>
 
@@ -36,10 +47,102 @@
 	</noscript>
 
 	<style>
+		#boot-screen {
+			position: fixed;
+			inset: 0;
+			z-index: 2147483000;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: 24px;
+			background: #f8fafc;
+			font-family: system-ui, sans-serif;
+			transition: opacity 0.35s ease, visibility 0.35s ease;
+		}
+
+		#boot-screen.boot-screen--done {
+			opacity: 0;
+			visibility: hidden;
+			pointer-events: none;
+		}
+
+		.boot-inner {
+			width: 100%;
+			max-width: 520px;
+			text-align: center;
+		}
+
+		.boot-logo {
+			position: relative;
+			width: 112px;
+			height: 112px;
+			margin: 0 auto;
+		}
+
+		.boot-logo__dna,
+		.boot-logo__words {
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+		}
+
+		/* The DNA ring turns; the words in the middle stay still. See src/styles/logo-loader.css for the 62.5% cut. */
+		.boot-logo__dna {
+			-webkit-mask-image: radial-gradient(circle closest-side, transparent 62.5%, #000 62.5%);
+			mask-image: radial-gradient(circle closest-side, transparent 62.5%, #000 62.5%);
+			animation: boot-spin 3.2s linear infinite;
+			will-change: transform;
+		}
+
+		.boot-logo__words {
+			-webkit-mask-image: radial-gradient(circle closest-side, #000 62.5%, transparent 62.5%);
+			mask-image: radial-gradient(circle closest-side, #000 62.5%, transparent 62.5%);
+		}
+
+		.boot-progress {
+			width: 180px;
+			margin: 22px auto 0;
+		}
+
+		.boot-bar {
+			height: 4px;
+			border-radius: 999px;
+			background: #dbeafe;
+			overflow: hidden;
+		}
+
+		.boot-bar__fill {
+			display: block;
+			height: 100%;
+			width: 0;
+			border-radius: inherit;
+			background: #00549f;
+		}
+
+		.boot-percent {
+			margin-top: 10px;
+			color: #00549f;
+			font-size: 14px;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.boot-message {
+			margin-top: 4px;
+			color: #64748b;
+			font-size: 13px;
+		}
+
 		@keyframes boot-spin {
 			to {
 				transform: rotate(360deg);
 			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.boot-logo__dna { animation-duration: 12s; }
+			#boot-screen { transition: none; }
 		}
 	</style>
 

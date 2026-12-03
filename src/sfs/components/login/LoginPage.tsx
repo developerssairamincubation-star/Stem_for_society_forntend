@@ -5,7 +5,6 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { queryClient, clearRoleSession } from '@/lib/api'
 import { useUser } from '@/lib/hooks'
-import { supabaseConfigured } from '@/lib/supabase'
 import { signInWithGoogle } from '@/lib/supabaseAuth'
 import { toastError } from '@/lib/utils'
 import { BrandPanel } from './BrandPanel'
@@ -81,7 +80,6 @@ export function LoginPage() {
             <BrandPanel />
             <LoginFormPanel
               loading={loading}
-              googleEnabled={supabaseConfigured}
               onGoogle={handleGoogle}
               onSubmit={handleSubmit}
             />

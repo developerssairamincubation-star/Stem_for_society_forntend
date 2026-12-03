@@ -1,0 +1,48 @@
+/*
+ * Loading indicator built from the SFS logo: the DNA ring turns while the "STEM FOR SOCIETY" words in the
+ * middle stay still and readable.
+ *
+ * Both layers are the same logo image (downloaded once), cut apart with a circular mask. In the 256px logo the
+ * words end at a radius of 75px and the DNA ring starts at 86px, so the cut sits at 80px, which is 62.5% of the
+ * image's half-width ("closest-side"). A circular mask looks the same at every angle, so it can turn with the ring.
+ *
+ * Global (not under .sfs-ui) so the admin and partner portals can use it too. index.html repeats these rules
+ * inline for the first paint, before this stylesheet has loaded.
+ */
+.logo-loader {
+  --logo-loader-size: 80px;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--logo-loader-size);
+  height: var(--logo-loader-size);
+}
+.logo-loader--sm { --logo-loader-size: 44px; }
+.logo-loader--lg { --logo-loader-size: 112px; }
+
+.logo-loader__dna,
+.logo-loader__words {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.logo-loader__dna {
+  -webkit-mask-image: radial-gradient(circle closest-side, transparent 62.5%, #000 62.5%);
+  mask-image: radial-gradient(circle closest-side, transparent 62.5%, #000 62.5%);
+  animation: logo-loader-spin 3.2s linear infinite;
+  will-change: transform;
+}
+.logo-loader__words {
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 62.5%, transparent 62.5%);
+  mask-image: radial-gradient(circle closest-side, #000 62.5%, transparent 62.5%);
+}
+
+@keyframes logo-loader-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Reduced motion: the ring still turns, so the page does not look frozen, but slowly. */
+@media (prefers-reduced-motion: reduce) {
+  .logo-loader__dna { animation-duration: 12s; }
+}

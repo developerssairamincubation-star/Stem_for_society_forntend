@@ -8,7 +8,6 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 interface LoginFormPanelProps {
   loading: boolean
   /** Shown only when Google sign-in is configured (and for students). */
-  googleEnabled: boolean
   onGoogle: () => void
   onSubmit: (credentials: { email: string; password: string }) => void
 }
@@ -41,7 +40,7 @@ function FieldNote({ id, error, children }: { id: string; error?: string; childr
   )
 }
 
-export function LoginFormPanel({ loading, googleEnabled, onGoogle, onSubmit }: LoginFormPanelProps) {
+export function LoginFormPanel({ loading, onGoogle, onSubmit }: LoginFormPanelProps) {
   const id = useId()
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
@@ -152,19 +151,17 @@ export function LoginFormPanel({ loading, googleEnabled, onGoogle, onSubmit }: L
           </button>
         </form>
 
-        {googleEnabled && (
-          <div className="mt-5">
-            <div className="mb-5 flex items-center gap-4" role="separator" aria-label="Or">
-              <span className="h-px flex-1 bg-tint" />
-              <span className="text-sm text-ink/65">Or</span>
-              <span className="h-px flex-1 bg-tint" />
-            </div>
-            <button type="button" onClick={onGoogle} disabled={loading} className="login-btn login-btn-alt">
-              <GoogleIcon />
-              Continue with Google
-            </button>
+        <div className="mt-5">
+          <div className="mb-5 flex items-center gap-4" role="separator" aria-label="Or">
+            <span className="h-px flex-1 bg-tint" />
+            <span className="text-sm text-ink/65">Or</span>
+            <span className="h-px flex-1 bg-tint" />
           </div>
-        )}
+          <button type="button" onClick={onGoogle} disabled={loading} className="login-btn login-btn-alt">
+            <GoogleIcon />
+            Continue with Google
+          </button>
+        </div>
 
         <div className="mt-7 grid gap-3 text-center text-sm text-ink/70">
           <p>

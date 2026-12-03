@@ -17,6 +17,7 @@ import { usePartner } from "../lib/hooks";
 import { useDailySignOut } from "../lib/useDailySignOut";
 import { cn } from "../lib/utils";
 import { Suspense } from "react";
+import { LogoLoader } from "../components/LogoLoader";
 
 const PartnerNavLinks = [
   {
@@ -284,16 +285,7 @@ export default function PartnerLayout() {
              * mounted makes it obvious which section is loading.
              */}
             <Suspense
-              fallback={
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="flex min-h-[50vh] items-center justify-center gap-3 text-sm text-gray-500"
-                >
-                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-                  Loading…
-                </div>
-              }
+              fallback={<LogoLoader className="min-h-[50vh]" />}
             >
               <Outlet />
             </Suspense>

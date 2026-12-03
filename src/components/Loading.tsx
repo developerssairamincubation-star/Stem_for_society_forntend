@@ -1,8 +1,10 @@
-import { Loader } from "@mantine/core";
+import { LogoLoader } from "./LogoLoader";
+
+/** Full-screen loading overlay used by admin list pages. */
 function Loading() {
   return (
-    <div className="w-full h-full fixed top-0 left-0 flex justify-center items-center bg-gray-50/10">
-      <Loader color="blue" />
+    <div className="fixed inset-0 flex items-center justify-center bg-white/40">
+      <LogoLoader />
     </div>
   );
 }
