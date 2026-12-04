@@ -1,4 +1,4 @@
-SFS VERSION 3
+SFS VERSION 5
 # React + TypeScript + Vite
 
 > Error handling and observability: see [docs/error-handling.md](docs/error-handling.md).
